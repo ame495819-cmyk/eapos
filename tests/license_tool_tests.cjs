@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), crypto = require('node:crypto');
-const { createKeyStore, runTool, issueLicense, safeName } = require('../tools/license-tool.cjs');
+const { createKeyStore, runTool, issueLicense, safeName, ensureSigningKey } = require('../tools/license-tool.cjs');
 const { createLicenseService } = require('../src/license.cjs');
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'eapos-tool-'));
@@ -56,6 +56,20 @@ function script(answers) { const q = [...answers]; const asked = []; return { as
   assert.throws(() => issueLicense({ privateKeyPem: store.load(), publicKeyPaths: [pubPath], machineId: 'EP-123', customer: 'x', type: 'trial', days: 3 }), /كود الجهاز/);
   assert.throws(() => issueLicense({ privateKeyPem: store.load(), publicKeyPaths: [pubPath], machineId: machine, customer: 'x', type: 'trial', days: 0 }));
   assert.equal(safeName('a/b:c*d'), 'a_b_c_d');
+  // A valid key with a failing protected-store write must report a storage/DPAPI error,
+  // not ask the user to re-enter the same valid key three times.
+  let savePromptCount = 0;
+  await assert.rejects(
+    () => ensureSigningKey({
+      store: { has: () => false, save: () => { throw new Error('DPAPI test failure'); } },
+      askPath: async () => { savePromptCount += 1; return privPath; },
+      publicKeyPaths: [pubPath],
+      say: () => {}
+    }),
+    /تم التحقق من المفتاح، لكن تعذر حفظه محميًا.*DPAPI test failure/
+  );
+  assert.equal(savePromptCount, 1);
+
   // key bound to the shipped public key: a store holding a foreign key is refused
   const bad = createKeyStore({ configDir: path.join(temp, 'cfg2'), protect, unprotect });
   bad.save(fs.readFileSync(otherPath, 'utf8'));
