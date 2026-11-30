@@ -1159,7 +1159,7 @@ function refreshHome(){
  $('recentSales').innerHTML=db.sales.slice(-5).reverse().map(s=>`<tr><td>${s.id}</td><td>${new Date(s.date).toLocaleDateString((db?.settings?.numberFormat==='latin')?'en-US':'ar-EG')}</td><td>${money(s.total)}</td><td>${s.pay}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">لا توجد مبيعات بعد</td></tr>';
  ensureInventorySummary();ensureDemoControls();const v=inventoryValuation();if($('inventoryCostValue'))$('inventoryCostValue').textContent=money(v.cost);if($('inventoryRetailValue'))$('inventoryRetailValue').textContent=money(v.retail);if($('inventoryPotentialMargin'))$('inventoryPotentialMargin').textContent=money(v.retail-v.cost);if($('inventoryUnits'))$('inventoryUnits').textContent=v.units.toLocaleString((db?.settings?.numberFormat==='latin')?'en-US':'ar-EG');refreshDemoTag();
 }
-async function deleteItem(id){
+async async function deleteItem(id){
  const x=db.items.find(a=>String(a.id)===String(id));if(!x)return;
  const qty=Number(x.qty)||0;
  if(!confirm('هل تريد حذف/إيقاف الصنف '+x.name+'؟ إذا لم تكن عليه أي حركة وكان رصيده صفرًا فسيُحذف نهائيًا، وإلا فسيتم أرشفته مع الاحتفاظ بتاريخه.'))return;
