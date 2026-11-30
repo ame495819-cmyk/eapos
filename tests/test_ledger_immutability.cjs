@@ -9,7 +9,7 @@ for (const x of ['', '-wal', '-shm']) { try { fs.unlinkSync(file + x); } catch {
 const db = openDatabase(file, 2);
 const now = new Date().toISOString();
 const empty = k => Object.fromEntries(k.map(x => [x, []]));
-db.saveState({ settings: { openingCash: 100 }, ...empty(['categories','suppliers','sales','purchases','salesReturns','purchaseReturns','supplierPayments','customerPayments','supplierCredits','customerCredits','cashMovements','cardTransactions','stockMovements','expenses','quotations','maintenance','technicians','stocktakes','auditLog','shifts','users','voidedSales']),
+db.saveState({ settings: { openingCash: 100 }, ...empty(['categories','suppliers','sales','purchases','salesReturns','purchaseReturns','supplierPayments','customerPayments','supplierCredits','customerCredits','cashMovements','cashCounts','cardTransactions','stockMovements','expenses','quotations','maintenance','technicians','stocktakes','auditLog','shifts','users','voidedSales']),
   items: [{ id: 'I1', name: 'صنف', qty: 10, cost: 10, avgCost: 10, price: 50, code: '00000001', baseUnit: 'قطعة' }],
   customers: [{ id: 'CU1', name: 'عميل آجل' }] });
 db.createSale({ id: 'S1', date: now, customer: 'عميل نقدي', pay: 'نقدي', items: [{ id: 'I1', qty: 2, price: 50 }], subtotal: 100, discount: 0, total: 100, paid: 100 });
