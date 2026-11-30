@@ -1144,7 +1144,28 @@ function refreshHome(){
  $('recentSales').innerHTML=db.sales.slice(-5).reverse().map(s=>`<tr><td>${s.id}</td><td>${new Date(s.date).toLocaleDateString((db?.settings?.numberFormat==='latin')?'en-US':'ar-EG')}</td><td>${money(s.total)}</td><td>${s.pay}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">لا توجد مبيعات بعد</td></tr>';
  ensureInventorySummary();ensureDemoControls();const v=inventoryValuation();if($('inventoryCostValue'))$('inventoryCostValue').textContent=money(v.cost);if($('inventoryRetailValue'))$('inventoryRetailValue').textContent=money(v.retail);if($('inventoryPotentialMargin'))$('inventoryPotentialMargin').textContent=money(v.retail-v.cost);if($('inventoryUnits'))$('inventoryUnits').textContent=v.units.toLocaleString((db?.settings?.numberFormat==='latin')?'en-US':'ar-EG');refreshDemoTag();
 }
-function deleteItem(id){const x=db.items.find(a=>a.id===id);if(!x)return;if(!confirm('إلغاء تفعيل الصنف '+x.name+'؟ سيختفي من قوائم البيع والشراء مع الاحتفاظ ببياناته وتاريخه، ويمكن استعادته لاحقًا.'))return;x.archived=true;x.archivedAt=new Date().toISOString();audit('item_archived',{id,name:x.name,policy:'cancel'});persist();renderAll();toast('تم إيقاف الصنف مع الاحتفاظ بسجله وبياناته');}
+async function deleteItem(id){
+ const x=db.items.find(a=>String(a.id)===String(id));if(!x)return;
+ const qty=Number(x.qty)||0;
+ if(!confirm('هل تريد حذف/إيقاف الصنف '+x.name+'؟ إذا لم تكن عليه أي حركة وكان رصيده صفرًا فسيُحذف نهائيًا، وإلا فسيتم أرشفته مع الاحتفاظ بتاريخه.'))return;
+ try{
+  if(window.eaposNative?.removeOrArchiveItem&&window.eaposNative?.loadState){
+   const result=await window.eaposNative.removeOrArchiveItem(id);
+   db=normalizeDatabase(await window.eaposNative.loadState());
+   renderAll();
+   toast(result?.action==='deleted'?'تم حذف الصنف نهائيًا لعدم وجود حركة أو رصيد':'تمت أرشفة الصنف للحفاظ على حركاته'+(Number(result?.qty)>0?' — الرصيد المتبقي: '+result.qty:''));
+   return;
+  }
+  const used=(db.sales||[]).some(s=>(s.items||[]).some(l=>String(l.id)===String(id)))||
+   (db.purchases||[]).some(s=>(s.items||[]).some(l=>String(l.id)===String(id)))||
+   (db.salesReturns||[]).some(s=>(s.items||[]).some(l=>String(l.id)===String(id)))||
+   (db.purchaseReturns||[]).some(s=>(s.items||[]).some(l=>String(l.id)===String(id)))||
+   (db.stockMovements||[]).some(m=>String(m.itemId)===String(id));
+  if(!used&&qty===0){db.items=db.items.filter(a=>String(a.id)!==String(id));audit('item_deleted',{id,name:x.name});}
+  else{x.archived=true;x.archivedAt=new Date().toISOString();audit('item_archived',{id,name:x.name,qty,used});}
+  await persist();renderAll();toast(!used&&qty===0?'تم حذف الصنف نهائيًا':'تمت أرشفة الصنف للحفاظ على تاريخه');
+ }catch(err){toast('تعذر حذف/أرشفة الصنف: '+err.message);}
+}
 const _renderItemsDemo=renderItems;renderItems=function(){const q=normSearch($('itemSearch')?.value||'');$('itemRows').innerHTML=db.items.filter(x=>!x.archived&&normSearch(x.name+' '+x.code+' '+x.barcode).includes(q)).map(x=>`<tr><td>${escapeHtml(x.code)}</td><td>${escapeHtml(x.barcode)}</td><td>${escapeHtml(x.name)}</td><td>${money(x.cost)}</td><td>${money(x.price)}</td><td>${x.qty}</td><td>${Number(x.min)||0}</td><td><button class="btn small" onclick="openItem(db.items.find(a=>a.id==='${x.id}'))">تعديل</button> <button class="btn small" onclick="printLabel('${x.id}')">باركود</button> <button class="btn small red" onclick="deleteItem('${x.id}')">حذف</button></td></tr>`).join('')||'<tr><td colspan="9" class="empty">لا توجد أصناف نشطة</td></tr>';};
 const _renderStockDemo=renderStock;renderStock=function(){let q=normSearch($('stockSearch')?.value||'');$('stockRows').innerHTML=db.items.filter(x=>!x.archived&&normSearch(x.name+' '+x.code+' '+x.barcode).includes(q)).map(x=>`<tr><td>${escapeHtml(x.name)}</td><td>${escapeHtml(x.code)}</td><td>${x.qty}</td><td><button class="btn small" onclick="adjustStock('${x.id}')">تعديل الرصيد</button></td></tr>`).join('')||'<tr><td colspan="4" class="empty">لا توجد أصناف نشطة</td></tr>';};
 function loadElectricDemo(){
