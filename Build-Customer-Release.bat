@@ -3,6 +3,11 @@ chcp 65001 >nul
 setlocal
 cd /d "%~dp0"
 
+where node >nul 2>nul
+if errorlevel 1 goto :missing_node
+where npm >nul 2>nul
+if errorlevel 1 goto :missing_npm
+
 for /f "usebackq delims=" %%V in (`node -p "require('./package.json').version" 2^>nul`) do set "VERSION=%%V"
 if not defined VERSION (
   echo Could not read the application version from package.json.
@@ -12,11 +17,6 @@ if not defined VERSION (
 echo EaPOS v%VERSION% - Customer Release Build
 echo Keep this window open until the build finishes.
 echo.
-
-where node >nul 2>nul
-if errorlevel 1 goto :missing_node
-where npm >nul 2>nul
-if errorlevel 1 goto :missing_npm
 
 echo [1/2] Installing project dependencies...
 call npm ci
