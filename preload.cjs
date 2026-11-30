@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('eaposNative', Object.freeze({
   saveSettings: queuedInvoke('eapos:save-settings'),
   getBackupState: invoke('eapos:backup-state'),
   openBackupDirectory: invoke('eapos:open-backup-directory'),
+  openWhatsApp: invoke('eapos:open-whatsapp'),
   chooseBackupDirectory: invoke('eapos:choose-backup-directory'),
   createExternalBackup: afterWrites('eapos:create-external-backup'),
   restoreExternalBackup: afterWrites('eapos:restore-external-backup'),
