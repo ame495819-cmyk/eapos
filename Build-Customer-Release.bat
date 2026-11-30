@@ -3,7 +3,13 @@ chcp 65001 >nul
 setlocal
 cd /d "%~dp0"
 
-echo EaPOS v1.4.35 - Customer Release Build
+for /f "usebackq delims=" %%V in (`node -p "require('./package.json').version" 2^>nul`) do set "VERSION=%%V"
+if not defined VERSION (
+  echo Could not read the application version from package.json.
+  goto :failed
+)
+
+echo EaPOS v%VERSION% - Customer Release Build
 echo Keep this window open until the build finishes.
 echo.
 
@@ -21,11 +27,11 @@ echo [2/2] Building the protected Windows installer...
 call npm run dist:win
 if errorlevel 1 goto :failed
 
-if not exist "dist\EaPOS_Setup_1.4.35.exe" goto :missing_output
+if not exist "dist\EaPOS_Setup_%VERSION%.exe" goto :missing_output
 
 echo.
 echo Build completed successfully.
-echo Installer: %CD%\dist\EaPOS_Setup_1.4.35.exe
+echo Installer: %CD%\dist\EaPOS_Setup_%VERSION%.exe
 echo Test the installer on a clean Windows machine before sending it to a customer.
 start "" explorer "%CD%\dist"
 pause
@@ -41,6 +47,7 @@ goto :failed
 
 :missing_output
 echo The build command finished, but the expected installer was not found in dist.
+echo Expected: dist\EaPOS_Setup_%VERSION%.exe
 goto :failed
 
 :failed
