@@ -43,7 +43,7 @@ const tamperedCounts = db.loadState();
 tamperedCounts.cashCounts[0].actual = 1;
 tamperedCounts.cashCounts = [];
 db.saveState(tamperedCounts);
-assert.equal(db.loadState().cashCounts.find(x => x.id === 'COUNT-1').actual, 125, 'cash count cannot be edited or deleted through routine save');
+assert.equal(db.loadState().cashCounts.find(x => x.id === 'COUNT-1').actual, expectedCash - 15, 'cash count cannot be edited or deleted through routine save');
 
 // Item history and non-zero stock force archive, never physical deletion.
 const itemResult = db.removeOrArchiveItem('I1');
