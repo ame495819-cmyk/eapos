@@ -1855,7 +1855,6 @@ function openDatabase(filename, backupLimit = 2) {
   })();
 
   const createCashCount = record => sql.transaction(() => {
-    assertOpenWorkday(record?.date);
     const state=loadState();if(!state)throw new Error('قاعدة البيانات غير مهيأة');
     if(!record?.id||state.cashCounts.some(x=>x.id===record.id))throw new Error('رقم جرد الخزنة غير صالح أو مستخدم');
     const actual=Number(record.actual),expected=Number(state.settings?.openingCash||0)+(state.cashMovements||[]).reduce((sum,m)=>sum+(m.direction==='in'?1:-1)*Number(m.amount||0),0);
