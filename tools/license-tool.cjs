@@ -75,15 +75,24 @@ async function ensureSigningKey({ store, askPath, publicKeyPaths, say = () => {}
   say('أول استخدام: اختر ملف المفتاح الخاص (.pem) مرة واحدة فقط. سيُحفظ مشفّرًا ولن يُطلب مرة أخرى.');
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const file = cleanPath(await askPath());
+    let pem;
     try {
-      const pem = fs.readFileSync(path.resolve(file), 'utf8');
+      pem = fs.readFileSync(path.resolve(file), 'utf8');
       findMatchingTrustedPublicKey(pem, publicKeyPaths);
-      store.save(pem);
-      say('تم حفظ المفتاح بشكل محمي. احتفظ بنسخة ملف الـ pem في مكان آمن (USB) ولا تضعها داخل البرنامج أو عند العميل.');
-      return pem;
     } catch (error) {
-      say('المفتاح غير مقبول: ' + error.message);
+      say('ملف المفتاح غير مقبول: ' + error.message);
+      continue;
     }
+
+    // A valid key and a failed DPAPI/storage operation are different problems.
+    // Never misreport a Windows protection failure as an invalid signing key.
+    try {
+      store.save(pem);
+    } catch (error) {
+      throw new Error('تم التحقق من المفتاح، لكن تعذر حفظه محميًا على Windows. افحص صلاحيات حسابك وتشغيل PowerShell ثم أعد المحاولة. التفاصيل: ' + error.message);
+    }
+    say('تم حفظ المفتاح بشكل محمي. احتفظ بنسخة ملف الـ pem في مكان آمن (USB) ولا تضعها داخل البرنامج أو عند العميل.');
+    return pem;
   }
   throw new Error('لم يتم إدخال مفتاح صحيح');
 }
