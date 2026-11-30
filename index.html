@@ -305,7 +305,7 @@ body{background:var(--bg);color:var(--ink)}
 </section>
 <section class="page" id="preturn"><div class="panel"><div class="actions"><button class="btn" onclick="go('purchases')">العودة للمشتريات</button></div></div><div class="panel"><div class="panelhead"><h2>مرتجع شراء</h2><button class="btn primary" onclick="openPurchaseReturn()">＋ مرتجع جديد</button></div><div class="tablewrap"><table><thead><tr><th>رقم المرتجع</th><th>المورد</th><th>التاريخ</th><th>الإجمالي</th><th>المرجع</th></tr></thead><tbody id="preturnRows"></tbody></table></div></div></section>
 
-<section class="page" id="items"><div class="panel"><div class="panelhead"><h2>إدارة أصناف المخزن</h2><div class="actions"><button class="btn" onclick="openCategories()">إدارة الأقسام</button><button class="btn primary" onclick="openItem()">＋ إضافة صنف</button></div></div><div class="toolbar"><input id="itemSearch" placeholder="بحث بالاسم أو الكود أو الباركود" oninput="renderItems()"><button class="btn" onclick="exportData()">نسخ احتياطي</button></div><div class="tablewrap"><table data-cat="1"><thead><tr><th>الكود</th><th>الباركود</th><th>اسم الصنف</th><th>القسم</th><th>سعر الشراء</th><th>سعر البيع</th><th>الكمية</th><th>حد التنبيه</th><th>إجراء</th></tr></thead><tbody id="itemRows"></tbody></table></div></div><div class="panel"><div class="panelhead"><h2>تسوية وجرد الكميات الفعلية</h2><button class="btn primary" onclick="openStocktake()">＋ جرد جديد</button></div><div class="toolbar"><input id="stockSearch" placeholder="بحث عن صنف" oninput="renderStock()"></div><div class="tablewrap"><table><thead><tr><th>الصنف</th><th>الكود</th><th>الرصيد الحالي</th><th>تعديل سريع</th></tr></thead><tbody id="stockRows"></tbody></table></div></div><div class="panel"><h2>سجل الجرد</h2><div id="stocktakeHistory"></div></div>
+<section class="page" id="items"><div class="panel"><div class="panelhead"><h2>إدارة أصناف المخزن</h2><div class="actions"><button class="btn" onclick="openCategories()">إدارة الأقسام</button><button class="btn" onclick="openBulkPriceEditor()">تعديل الأسعار جماعيًا</button><button class="btn primary" onclick="openItem()">＋ إضافة صنف</button></div></div><div class="toolbar"><input id="itemSearch" placeholder="بحث بالاسم أو الكود أو الباركود" oninput="renderItems()"><button class="btn" onclick="exportData()">نسخ احتياطي</button></div><div class="tablewrap"><table data-cat="1"><thead><tr><th>الكود</th><th>الباركود</th><th>اسم الصنف</th><th>القسم</th><th>سعر الشراء</th><th>سعر البيع</th><th>الكمية</th><th>حد التنبيه</th><th>إجراء</th></tr></thead><tbody id="itemRows"></tbody></table></div></div><div class="panel"><div class="panelhead"><h2>تسوية وجرد الكميات الفعلية</h2><button class="btn primary" onclick="openStocktake()">＋ جرد جديد</button></div><div class="toolbar"><input id="stockSearch" placeholder="بحث عن صنف" oninput="renderStock()"></div><div class="tablewrap"><table><thead><tr><th>الصنف</th><th>الكود</th><th>الرصيد الحالي</th><th>تعديل سريع</th></tr></thead><tbody id="stockRows"></tbody></table></div></div><div class="panel"><h2>سجل الجرد</h2><div id="stocktakeHistory"></div></div>
 </section>
 
 <section class="page" id="stock">
@@ -1182,6 +1182,32 @@ function catById(id){return (db.categories||[]).find(c=>c.id===id)||null}
 function mainCats(){return (db.categories||[]).filter(c=>!c.parentId)}
 function subCats(pid){return (db.categories||[]).filter(c=>c.parentId===pid)}
 function catPath(x){const m=catById(x.catId),s=catById(x.subId);return m?(s?m.name+' ‹ '+s.name:m.name):'غير مصنف'}
+let bulkPricePreview=[];
+function openBulkPriceEditor(){
+  const options=mainCats().map(c=>`<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');
+  modal('تعديل أسعار البيع جماعيًا',`<div class="formgrid"><div class="field"><label>القسم</label><select id="bulkPriceCategory"><option value="all">كل الأقسام</option>${options}</select></div><div class="field"><label>نوع التعديل</label><select id="bulkPriceMode"><option value="percent">نسبة مئوية</option><option value="amount">مبلغ ثابت</option></select></div><div class="field"><label>العملية</label><select id="bulkPriceDirection"><option value="up">زيادة</option><option value="down">نقص</option></select></div><div class="field"><label>القيمة</label><input id="bulkPriceValue" type="number" min="0" step="0.01" value="0"></div></div><div class="actions" style="margin-top:12px"><button class="btn primary" onclick="previewBulkPrices()">معاينة الأسعار الجديدة</button></div><div id="bulkPricePreview" style="margin-top:12px"><p class="muted">اختر نطاق الأصناف وقيمة التعديل ثم اضغط معاينة.</p></div>`,`<button class="btn" onclick="closeModal()">إلغاء</button><button class="btn primary" onclick="applyBulkPrices()" disabled id="bulkPriceApply">تطبيق التعديل</button>`);
+}
+function previewBulkPrices(){
+  const category=$('bulkPriceCategory').value,mode=$('bulkPriceMode').value,direction=$('bulkPriceDirection').value,value=Number($('bulkPriceValue').value);
+  if(!Number.isFinite(value)||value<=0||(mode==='percent'&&value>100)){toast('أدخل قيمة صحيحة؛ النسبة لا تتجاوز 100%');return;}
+  const sign=direction==='up'?1:-1;
+  bulkPricePreview=db.items.filter(x=>!x.archived&&(category==='all'||String(x.catId)===String(category))).map(x=>{
+    const old=Number(x.price)||0,delta=mode==='percent'?old*value/100:value;
+    return {id:x.id,name:x.name,oldPrice:old,newPrice:Math.max(0,Number((old+sign*delta).toFixed(2)))};
+  }).filter(x=>x.oldPrice!==x.newPrice);
+  const shown=bulkPricePreview.slice(0,200);
+  $('bulkPricePreview').innerHTML=`<p><b>${bulkPricePreview.length}</b> صنف سيتغير سعر بيعه. التكلفة وسعر الشراء لن يتغيرا.${bulkPricePreview.length>200?' يتم عرض أول 200 صنف فقط في المعاينة.':''}</p><div class="tablewrap"><table><thead><tr><th>الصنف</th><th>السعر الحالي</th><th>السعر الجديد</th></tr></thead><tbody>${shown.map(x=>`<tr><td>${escapeHtml(x.name)}</td><td>${money(x.oldPrice)}</td><td><b>${money(x.newPrice)}</b></td></tr>`).join('')||'<tr><td colspan="3" class="empty">لا توجد أسعار تحتاج إلى تعديل</td></tr>'}</tbody></table></div>`;
+  $('bulkPriceApply').disabled=!bulkPricePreview.length;
+}
+function applyBulkPrices(){
+  if(!bulkPricePreview.length)return toast('اعرض المعاينة أولاً');
+  if(!confirm(`سيتم تعديل سعر البيع لـ ${bulkPricePreview.length} صنفًا. لن تتغير تكلفة الشراء. هل تريد المتابعة؟`))return;
+  const changes=[];
+  for(const row of bulkPricePreview){const item=db.items.find(x=>String(x.id)===String(row.id));if(!item||item.archived)continue;const oldPrice=Number(item.price)||0;if(oldPrice===row.newPrice)continue;item.price=row.newPrice;changes.push({id:item.id,name:item.name,oldPrice,newPrice:row.newPrice});}
+  if(!changes.length){toast('لم تتغير أي أسعار');return;}
+  audit('bulk_sale_price_update',{count:changes.length,changes});
+  persist();closeModal();renderItems();toast('تم تحديث أسعار البيع لـ '+changes.length+' صنفًا');
+}
 function openCategories(){
  const mains=mainCats(),cnt=(k,id)=>db.items.filter(x=>!x.archived&&x[k]===id).length;
  const rows=mains.map(m=>`<div class="panel" style="padding:10px;margin:8px 0"><div class="cartrow"><b>${escapeHtml(m.name)}</b><span>${cnt('catId',m.id)} صنف</span><span>افتتاحي: ${money(Number(m.openingCash)||0)}</span><button class="btn small" onclick="editDepartmentCash('${m.id}')">تعديل الرصيد</button><button class="btn small" onclick="editDepartmentName('${m.id}')">تعديل الاسم</button><button class="btn small red" onclick="deleteCategory('${m.id}')">حذف</button></div>${subCats(m.id).map(s=>`<div class="cartrow"><span>↳ ${escapeHtml(s.name)}</span><span>${cnt('subId',s.id)} صنف</span><span></span><button class="btn small red" onclick="deleteCategory('${s.id}')">حذف</button></div>`).join('')}</div>`).join('')||'<p class="muted">لا توجد أقسام بعد</p>';
