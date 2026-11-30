@@ -7,11 +7,13 @@ const { openDatabase } = require('../src/database.cjs');
 const file = path.join(os.tmpdir(), `eapos-ledger-${process.pid}.sqlite`);
 for (const x of ['', '-wal', '-shm']) { try { fs.unlinkSync(file + x); } catch {} }
 const db = openDatabase(file, 2);
+assert.equal(db.hasState(), false, 'a fresh database has no saved application state before first-run setup');
 const now = new Date().toISOString();
 const empty = k => Object.fromEntries(k.map(x => [x, []]));
 db.saveState({ settings: { openingCash: 100 }, ...empty(['categories','suppliers','sales','purchases','salesReturns','purchaseReturns','supplierPayments','customerPayments','supplierCredits','customerCredits','cashMovements','cashCounts','cardTransactions','stockMovements','expenses','quotations','maintenance','technicians','stocktakes','auditLog','shifts','users','voidedSales']),
   items: [{ id: 'I1', name: 'صنف', qty: 10, cost: 10, avgCost: 10, price: 50, code: '00000001', baseUnit: 'قطعة' }],
   customers: [{ id: 'CU1', name: 'عميل آجل' }] });
+assert.equal(db.hasState(), true, 'saved state is detected after initialization');
 db.createSale({ id: 'S1', date: now, customer: 'عميل نقدي', pay: 'نقدي', items: [{ id: 'I1', qty: 2, price: 50 }], subtotal: 100, discount: 0, total: 100, paid: 100 });
 db.createSaleReturn({ id: 'SR1', saleId: 'S1', date: now, total: 50, items: [{ id: 'I1', qty: 1 }] });
 db.createSale({ id: 'S2', date: now, customer: 'عميل آجل', pay: 'آجل', items: [{ id: 'I1', qty: 2, price: 50 }], subtotal: 100, discount: 0, total: 100, paid: 0 });
