@@ -32,11 +32,13 @@ assert.throws(() => db.upsertRecord('customers', { ...db.loadState().customers.f
 
 // Cash counts are audit records, not editable cash movements. Routine full-state saves
 // must not be able to change or remove a previously recorded count.
-const countState = db.createCashCount({ id: 'COUNT-1', date: now, actual: 125, note: 'اختبار' });
+const cashBeforeCount = db.loadState();
+const expectedCash = 100 + cashBeforeCount.cashMovements.reduce((sum, m) => sum + (m.direction === 'in' ? 1 : -1) * Number(m.amount || 0), 0);
+const countState = db.createCashCount({ id: 'COUNT-1', date: now, actual: expectedCash - 15, note: 'اختبار' });
 const count = countState.cashCounts.find(x => x.id === 'COUNT-1');
 assert.ok(count, 'cash count is stored');
-assert.equal(count.actual, 125);
-assert.equal(count.difference, 25, 'expected opening cash plus customer collection');
+assert.equal(count.actual, expectedCash - 15);
+assert.equal(count.difference, -15, 'cash count stores the variance without posting it');
 const tamperedCounts = db.loadState();
 tamperedCounts.cashCounts[0].actual = 1;
 tamperedCounts.cashCounts = [];
