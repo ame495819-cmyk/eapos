@@ -316,8 +316,8 @@ function registerIpc() {
   });
   handle('eapos:open-whatsapp', async (phone, message) => {
     const raw=String(phone||'').trim();
-    let digits=raw.replace(/[\\s()+.-]/g,'');
-    if(!/^\\d{8,15}$/.test(digits)) throw new Error('رقم الهاتف غير صحيح');
+    let digits=raw.replace(/[\s()+.-]/g,'');
+    if(!/^\d{8,15}$/.test(digits)) throw new Error('رقم الهاتف غير صحيح');
     if(digits.startsWith('0')) digits='20'+digits.slice(1);
     const url='https://wa.me/'+digits+'?text='+encodeURIComponent(String(message||'').slice(0,1000));
     await shell.openExternal(url);
