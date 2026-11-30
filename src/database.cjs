@@ -322,6 +322,32 @@ function openDatabase(filename, backupLimit = 2) {
       // The units dictionary must never be wiped by a state object that does not carry it.
       if (key === 'measurementUnits' && !Array.isArray(state[key])) continue;
       const records = Array.isArray(state[key]) ? state[key] : [];
+      if (key === 'customers' && !options.replace) {
+        const keep = new Set(records.filter(Boolean).map(x => String(x.id)));
+        const previous = sql.prepare('SELECT id,payload FROM customers').all();
+        for (const row of previous) {
+          if (keep.has(String(row.id))) continue;
+          const customer = JSON.parse(row.payload), name = String(customer.name || '');
+          const sales = sql.prepare("SELECT payload FROM sales WHERE json_extract(payload, '$.customer') = ?").all(name).map(x => JSON.parse(x.payload));
+          const invoiceDue = sales.reduce((sum, sale) => {
+            const net = Math.max(0, Number(sale.total || 0) - Number(sale.returned || 0));
+            return sum + Math.max(0, net - Math.min(net, Math.max(0, Number(sale.paid || 0))));
+          }, 0);
+          const openingDue = Math.max(0, Number(customer.openingBalance || 0) - Number(customer.openingPaid || 0));
+          if (invoiceDue + openingDue > 0.009) {
+            throw new Error('لا يمكن حذف العميل من قاعدة البيانات قبل سداد كامل مديونيته: ' + name);
+          }
+          const hasLinkedHistory = sales.length > 0 ||
+            sql.prepare("SELECT 1 FROM customer_payments WHERE json_extract(payload, '$.customer') = ? LIMIT 1").get(name) ||
+            sql.prepare("SELECT 1 FROM customer_credits WHERE json_extract(payload, '$.customer') = ? LIMIT 1").get(name) ||
+            sql.prepare("SELECT 1 FROM maintenance WHERE json_extract(payload, '$.customer') = ? LIMIT 1").get(name) ||
+            sql.prepare("SELECT 1 FROM quotations WHERE json_extract(payload, '$.customer') = ? LIMIT 1").get(name) ||
+            Number(customer.openingBalance || 0) !== 0;
+          if (hasLinkedHistory) {
+            throw new Error('لا يمكن حذف عميل له سجلات سابقة؛ قم بأرشفته بدلًا من حذفه: ' + name);
+          }
+        }
+      }
       const h = checksum(encode(records));
       if (collectionHashes[key] !== h) {
         writeCollection(key, records);
