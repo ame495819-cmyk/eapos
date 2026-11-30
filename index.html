@@ -720,17 +720,16 @@ function renderCustomers(){let q=normSearch($('customerSearch')?.value||'');$('c
 function deleteCustomer(id){
   const c=(db.customers||[]).find(x=>String(x.id)===String(id))||(db.customers||[]).find(x=>normSearch(x.name)===normSearch(id));
   const name=c?c.name:id;
-  if(!c&&!name)return toast('العميل غير موجود');
-  if(!confirm(`هل أنت متأكد من حذف العميل (${name}) نهائياً من البرنامج؟\nسيتم حذف بيانات العميل من قائمة العملاء وكشف الحساب.`))return;
-  db.customers=(db.customers||[]).filter(x=>String(x.id)!==String(id)&&normSearch(x.name)!==normSearch(name));
-  (db.sales||[]).forEach(s=>{if(normSearch(s.customer)===normSearch(name))s.customer='';});
-  db.customerPayments=(db.customerPayments||[]).filter(cp=>normSearch(cp.customer)!==normSearch(name));
-  db.customerCredits=(db.customerCredits||[]).filter(cc=>normSearch(cc.customer)!==normSearch(name));
+  if(!c||!name)return toast('العميل غير موجود');
+  if(!confirm(`هل تريد إزالة العميل (${name}) من قائمة العملاء؟
+لن تُحذف فواتيره أو تحصيلاته أو قيوده السابقة، وسيظل اسمه ظاهرًا في السجلات وكشف الحساب.`))return;
+  db.customers=(db.customers||[]).filter(x=>String(x.id)!==String(c.id));
+  audit('customer_removed_from_directory',{customer:name,customerId:c.id,historicalRecordsPreserved:true});
   persist();
   if(typeof renderCustomers==='function')renderCustomers();
   if(typeof renderCustomerLedger==='function')renderCustomerLedger();
   if(typeof renderAll==='function')renderAll();
-  toast('تم حذف العميل بنجاح');
+  toast('تمت إزالة العميل من القائمة مع الاحتفاظ بكافة سجلاته المالية');
 }
 function deleteCustomerByName(name){deleteCustomer(name);}
 function openMaintenance(x=null){x=x||{};modal('استلام جهاز صيانة',`<div class="formgrid">${field('اسم العميل','mName','','text',x.customer||'')}${field('رقم التليفون','mPhone','','text',x.phone||'')}${field('العنوان','mAddress','','text',x.address||'')}${field('العطل','mFault','','text',x.fault||'')}${field('التاريخ','mFaultDate','','date',x.faultDate||String(x.date||'').slice(0,10))}</div>`,`<button class="btn" onclick="closeModal()">إلغاء</button><button class="btn primary" onclick="saveMaintenance('${x.id||''}')">حفظ</button>`)}
