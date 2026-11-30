@@ -28,7 +28,7 @@ const COLLECTIONS = {
   suppliers: 'suppliers', customers: 'customers', maintenance: 'maintenance',
   technicians: 'technicians', expenses: 'expenses', stocktakes: 'stocktakes',
   supplierPayments: 'supplier_payments', customerPayments: 'customer_payments',
-  cashMovements: 'cash_movements', stockMovements: 'stock_movements',
+  cashMovements: 'cash_movements', cashCounts: 'cash_counts', stockMovements: 'stock_movements',
   cardTransactions: 'card_transactions', auditLog: 'audit_log', shifts: 'shifts', users: 'users',
   customerCredits: 'customer_credits', supplierCredits: 'supplier_credits',
   voidedSales: 'voided_sales'
@@ -1854,6 +1854,18 @@ function openDatabase(filename, backupLimit = 2) {
     addAudit(state,'cash_movement',{id:movement.id,direction:movement.direction,amount,description:movement.description});storeSnapshot(state);return state;
   })();
 
+  const createCashCount = record => sql.transaction(() => {
+    assertOpenWorkday(record?.date);
+    const state=loadState();if(!state)throw new Error('قاعدة البيانات غير مهيأة');
+    if(!record?.id||state.cashCounts.some(x=>x.id===record.id))throw new Error('رقم جرد الخزنة غير صالح أو مستخدم');
+    const actual=Number(record.actual),expected=Number(state.settings?.openingCash||0)+(state.cashMovements||[]).reduce((sum,m)=>sum+(m.direction==='in'?1:-1)*Number(m.amount||0),0);
+    if(!Number.isFinite(actual)||actual<0)throw new Error('النقدية الفعلية يجب أن تكون رقمًا غير سالب');
+    const entry={id:String(record.id),date:record.date||nowIso(),expected:Number(expected.toFixed(2)),actual:Number(actual.toFixed(2)),difference:Number((actual-expected).toFixed(2)),note:String(record.note||'').slice(0,500),createdBy:auditActor||String(record.createdBy||'')};
+    state.cashCounts.push(entry);insertOperationalRecord('cashCounts',entry);
+    addAudit(state,'cash_drawer_counted',{id:entry.id,expected:entry.expected,actual:entry.actual,difference:entry.difference});
+    storeSnapshot(state);return state;
+  })();
+
   const updateDepartmentOpening = input => sql.transaction(() => {
     const deptId = String(input?.deptId || ''), amount = Number(input?.amount);
     if (!deptId || !Number.isFinite(amount) || amount < 0) throw new Error('بيانات الرصيد الافتتاحي غير صحيحة');
@@ -2514,6 +2526,6 @@ function openDatabase(filename, backupLimit = 2) {
       existing.add(key);
     }
   })();
-return { changeCounter, loadState, getItemRecord, saveState, replaceState, saveSettings, createBackup, createSale, listHeldSales, saveHeldSale, deleteHeldSale, createSaleReturn, updateSale, deleteSale, voidSale, removeOrArchiveItem, createPurchase, createPurchaseReturn, updatePurchase, deletePurchase, getDetailedProfitReport, createSupplierPayment, createCustomerPayment, createExpense, updateExpense, voidExpense, createCashMovement, updateDepartmentOpening, createDepartmentTransfer, createCardTransaction, upsertRecord, saveMaintenanceRecord, deleteMaintenanceRecord, issueMaintenancePart, returnMaintenancePart, saveMaintenanceBilling, createStocktake, adjustStock, deleteCategory, deleteMeasurementUnit, resetData, setAuditActor, authenticateUser, updateAdminCredentials, resetAdminPasswordWithRecovery, ensureAdminRecoveryCode, hasAdminRecoveryKey, getAdminCredentials, hasAdmin, hasState, createAdmin, listBackups, exportBackupStates, restoreBackup, info, close: () => sql.close() };
+return { changeCounter, loadState, getItemRecord, saveState, replaceState, saveSettings, createBackup, createSale, listHeldSales, saveHeldSale, deleteHeldSale, createSaleReturn, updateSale, deleteSale, voidSale, removeOrArchiveItem, createPurchase, createPurchaseReturn, updatePurchase, deletePurchase, getDetailedProfitReport, createSupplierPayment, createCustomerPayment, createExpense, updateExpense, voidExpense, createCashMovement, createCashCount, updateDepartmentOpening, createDepartmentTransfer, createCardTransaction, upsertRecord, saveMaintenanceRecord, deleteMaintenanceRecord, issueMaintenancePart, returnMaintenancePart, saveMaintenanceBilling, createStocktake, adjustStock, deleteCategory, deleteMeasurementUnit, resetData, setAuditActor, authenticateUser, updateAdminCredentials, resetAdminPasswordWithRecovery, ensureAdminRecoveryCode, hasAdminRecoveryKey, getAdminCredentials, hasAdmin, hasState, createAdmin, listBackups, exportBackupStates, restoreBackup, info, close: () => sql.close() };
 }
 module.exports = { openDatabase };
