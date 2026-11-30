@@ -50,6 +50,7 @@ contextBridge.exposeInMainWorld('eaposNative', Object.freeze({
   updateExpense: queuedInvoke('eapos:expense-update'),
   voidExpense: queuedInvoke('eapos:expense-void'),
   createCashMovement: queuedInvoke('eapos:cash-movement-create'),
+  createCashCount: queuedInvoke('eapos:cash-count-create'),
   createDepartmentTransfer: queuedInvoke('eapos:department-transfer-create'),
   updateDepartmentOpening: queuedInvoke('eapos:department-opening-update'),
   createCardTransaction: queuedInvoke('eapos:card-transaction-create'),
