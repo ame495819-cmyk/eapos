@@ -199,7 +199,7 @@ function isChannelAllowed(channel, args) {
   if(channel==='eapos:record-upsert' && args[0]==='users' && args[1]?.role==='admin' && args[1]?.id!==authenticatedUser?.id) return false;
   const user=authenticatedUser||{}; if(user.role==='admin') return true;
   const p=user.permissions||{};
-  if(channel==='eapos:save-state'||channel==='eapos:import-state'||channel==='eapos:save-settings'||channel==='eapos:auth-update-credentials'||channel==='eapos:choose-backup-directory'||channel.startsWith('eapos:backup')||channel==='eapos:restore-backup'||channel==='eapos:restore-external-backup') return false;
+  if(channel==='eapos:save-state'||channel==='eapos:import-state'||channel==='eapos:save-settings'||channel==='eapos:auth-update-credentials'||channel==='eapos:choose-backup-directory'||channel==='eapos:open-backup-directory'||channel.startsWith('eapos:backup')||channel==='eapos:restore-backup'||channel==='eapos:restore-external-backup') return false;
   if(channel.startsWith('eapos:sale-return')||channel==='eapos:sale-void') return !!p.canReturn;
   if(channel==='eapos:sale-create' && Number(args[0]?.discount||0)>0 && !p.canDiscount) return false;
   if(channel==='eapos:sale-update' && Number(args[0]?.discount||0)>0 && !p.canDiscount) return false;
