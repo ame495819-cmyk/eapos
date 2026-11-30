@@ -1,0 +1,16 @@
+EaPOS - Admin Recovery
+
+1) The secret recovery key is stored in your Windows Documents folder as:
+   EaPOS_Recovery.key
+2) Keep a copy on a USB drive or another secure location. Anyone who obtains
+   this file can reset the administrator password. If the Documents copy is lost,
+   copy the USB backup back to Documents as EaPOS_Recovery.key before launching
+   EaPOS_Recovery.bat; the program does not silently replace a missing existing key.
+3) If the administrator password is forgotten, open the EaPOS installation
+   folder and double-click EaPOS_Recovery.bat.
+4) Set a new administrator password in the recovery window.
+5) The recovery key remains valid when the password is changed. It changes
+   only if a new recovery key is intentionally issued by the administrator.
+
+The key file does not contain the current password. Passwords are stored as
+scrypt hashes in the SQLite database.

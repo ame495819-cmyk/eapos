@@ -1,0 +1,30 @@
+'use strict';
+const path=require('path'),fs=require('fs'),os=require('os');
+process.env.EAPOS_USE_NODE_SQLITE='1';
+const dir=process.argv[2],N=Number(process.argv[3]||100000);
+const {openDatabase}=require(path.resolve(dir,'src','database.cjs'));
+const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'bench-'));const file=path.join(tmp,'eapos.sqlite');
+const t=(l,fn)=>{const a=process.hrtime.bigint();const r=fn();console.log(l.padEnd(52),(Number(process.hrtime.bigint()-a)/1e6).toFixed(0).padStart(7),'ms');return r;};
+let seed=3;const rnd=()=>(seed=(seed*1664525+1013904223)>>>0)/4294967296;
+const items=Array.from({length:5000},(_,i)=>({id:'I'+i,name:'صنف '+i,cost:10+i%30,price:20+i%50,qty:1000}));
+const customers=Array.from({length:2000},(_,i)=>({id:'C'+i,name:'عميل '+i}));
+const sales=[],cash=[],stock=[];
+for(let i=0;i<N;i++){const date=new Date(Date.UTC(2022,0,1)+Math.floor(rnd()*1400*86400000)).toISOString();
+ const lines=[0,1,2].map(k=>{const it=items[Math.floor(rnd()*5000)];return{id:it.id,name:it.name,qty:1+k,price:it.price,cost:it.cost}});
+ sales.push({id:'S'+i,date,customerId:'C'+(i%2000),customer:'عميل',items:lines,total:100,paid:100});
+ cash.push({id:'CM'+i,date,direction:'in',amount:100,ref:'S'+i});stock.push({id:'SM'+i,date,ref:'S'+i,itemId:lines[0].id,qty:-1});}
+const state={settings:{},items,categories:[],customers,suppliers:[],sales,salesReturns:[],purchases:[],customerPayments:[],expenses:[],cashMovements:cash,stockMovements:stock,purchaseReturns:[],maintenance:[],technicians:[],stocktakes:[],supplierPayments:[],cardTransactions:[],auditLog:[],shifts:[],users:[],customerCredits:[],supplierCredits:[]};
+const db=openDatabase(file,2);
+t('initial saveState (seed)',()=>db.saveState(state));
+console.log('db MB',(fs.statSync(file).size/1048576).toFixed(0));
+t('loadState()',()=>db.loadState());
+t('createBackup()',()=>db.createBackup('bench'));
+t('createBackup() 2nd',()=>db.createBackup('bench2'));
+const sz=()=>{let n=0;for(const f of [file,file+'-wal'])try{n+=fs.statSync(f).size}catch{};const bd=path.join(tmp,'auto-backups');if(fs.existsSync(bd))for(const f of fs.readdirSync(bd))n+=fs.statSync(path.join(bd,f)).size;return (n/1048576).toFixed(0)};
+console.log('total disk MB (db+wal+backups)',sz());
+t('profit report today',()=>db.getDetailedProfitReport({period:'today'}));
+t('profit report month',()=>db.getDetailedProfitReport({period:'month'}));
+t('profit report 2023-06 range',()=>db.getDetailedProfitReport({from:'2023-06-01',to:'2023-06-30'}));
+t('profit report all',()=>db.getDetailedProfitReport({period:'all'}));
+if(db.deleteSale){try{t('deleteSale(S500)',()=>db.deleteSale('S500'));}catch(e){console.log('deleteSale skipped:',e.message.slice(0,60))}}
+for(const s of['','-wal','-shm'])try{fs.unlinkSync(file+s)}catch{};fs.rmSync(tmp,{recursive:true,force:true});

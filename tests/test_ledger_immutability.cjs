@@ -1,0 +1,51 @@
+'use strict';
+// v1.4.35: recorded returns and old collections cannot be edited or deleted through a
+// routine full-state save; balances, cashbox and profit stay unchanged.
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const { openDatabase } = require('../src/database.cjs');
+const file = path.join(os.tmpdir(), `eapos-ledger-${process.pid}.sqlite`);
+for (const x of ['', '-wal', '-shm']) { try { fs.unlinkSync(file + x); } catch {} }
+const db = openDatabase(file, 2);
+const now = new Date().toISOString();
+const empty = k => Object.fromEntries(k.map(x => [x, []]));
+db.saveState({ settings: { openingCash: 100 }, ...empty(['categories','suppliers','sales','purchases','salesReturns','purchaseReturns','supplierPayments','customerPayments','supplierCredits','customerCredits','cashMovements','cardTransactions','stockMovements','expenses','quotations','maintenance','technicians','stocktakes','auditLog','shifts','users','voidedSales']),
+  items: [{ id: 'I1', name: 'صنف', qty: 10, cost: 10, avgCost: 10, price: 50, code: '00000001', baseUnit: 'قطعة' }],
+  customers: [{ id: 'CU1', name: 'عميل آجل' }] });
+db.createSale({ id: 'S1', date: now, customer: 'عميل نقدي', pay: 'نقدي', items: [{ id: 'I1', qty: 2, price: 50 }], subtotal: 100, discount: 0, total: 100, paid: 100 });
+db.createSaleReturn({ id: 'SR1', saleId: 'S1', date: now, total: 50, items: [{ id: 'I1', qty: 1 }] });
+db.createSale({ id: 'S2', date: now, customer: 'عميل آجل', pay: 'آجل', items: [{ id: 'I1', qty: 2, price: 50 }], subtotal: 100, discount: 0, total: 100, paid: 0 });
+db.createCustomerPayment({ id: 'CP1', customer: 'عميل آجل', amount: 40, date: now });
+
+const snap = () => { const s = db.loadState(); const r = db.getDetailedProfitReport({ period: 'all' });
+  const cash = s.cashMovements.reduce((n, m) => n + (m.direction === 'in' ? 1 : -1) * Number(m.amount), 0);
+  return { returns: s.salesReturns.length, ret: s.salesReturns[0].total, pays: s.customerPayments.length, pay: s.customerPayments[0].amount,
+    cash, s2paid: s.sales.find(x => x.id === 'S2').paid, net: r.netSales, profit: r.netProfit ?? r.grossProfit }; };
+const before = snap();
+assert.equal(before.ret, 50); assert.equal(before.pay, 40);
+
+// Edit old return and old collection, delete cash movements, through a full save.
+const edited = db.loadState();
+edited.salesReturns[0].total = 5; edited.salesReturns[0].refundAmount = 5;
+edited.customerPayments[0].amount = 400;
+edited.cashMovements = [];
+db.saveState(edited);
+assert.deepEqual(snap(), before, 'editing old returns/collections or deleting cash movements via full save must not change balances, cashbox or profit');
+
+// Delete old return and collection entirely.
+const deleted = db.loadState(); deleted.salesReturns = []; deleted.customerPayments = []; deleted.customerCredits = [];
+db.saveState(deleted);
+assert.deepEqual(snap(), before, 'deleting old returns/collections via full save must be blocked');
+assert.ok(db.loadState().auditLog.some(e => e.action === 'ledger_overwrite_blocked'), 'blocked attempts are audited');
+
+// Repeated save of unchanged state must not create audit noise.
+const n = db.loadState().auditLog.filter(e => e.action === 'ledger_overwrite_blocked').length;
+db.saveState(db.loadState());
+assert.equal(db.loadState().auditLog.filter(e => e.action === 'ledger_overwrite_blocked').length, n);
+
+// Explicit, confirmed restore/import still replaces everything.
+const restored = db.loadState(); restored.salesReturns = []; restored.customerPayments = [];
+db.replaceState(restored);
+assert.equal(db.loadState().salesReturns.length, 0); assert.equal(db.loadState().customerPayments.length, 0);
+db.close();
+console.log('PASS recorded returns, collections and cash/card movements are immutable through routine saves');

@@ -1,0 +1,798 @@
+﻿
+  index.html:328:<div class="field span2"><label>📍 عنوان المحل</label><input id="shopAddress" 
+placeholder="العنوان"></div><div class="field"><label>إظهار عنوان المحل</label><select id="showShopAddress"><option 
+value="yes">نعم</option><option value="no">لا</option></select></div>
+  index.html:329:<div class="field"><label>🌐 لغة البرنامج</label><select id="appLanguage"><option 
+value="ar">العربية</option><option value="en">English</option></select></div><div class="field"><label>شكل 
+الأرقام</label><select id="numberFormat"><option value="arabic">الأرقام العربية ٠١٢٣٤٥٦٧٨٩</option><option 
+value="latin">الأرقام الإنجليزية 0123456789</option></select></div>
+> index.html:330:</div></div><div class="formgrid"><div class="field"><label>عرض الفاتورة</label><select 
+id="receiptWidth"><option>80mm</option><option>58mm</option><option>A4</option><option>A5</option></select></div><div 
+class="field"><label>مقاس ملصق الباركود</label><select id="labelSize"><option>38×25 mm</option><option>50×30 
+mm</option><option>40×25 mm</option><option>60×40 mm</option><option>30×20 
+mm</option><option>مخصص</option></select></div><div class="field span2"><label>طابعة الفواتير (اسمها في 
+Windows)</label><select id="receiptPrinter"><option value="">اختيار طابعة Windows</option></select></div><div 
+class="field span2"><label>طابعة الباركود (اسمها في Windows)</label><select id="barcodePrinter"><option 
+value="">اختيار طابعة Windows</option></select></div><div class="field span2"><button class="btn" type="button" 
+onclick="refreshWindowsPrinters().then(()=>toast('تم تحديث قائمة طابعات Windows'))">تحديث قائمة 
+الطابعات</button></div><div class="field"><label>إظهار السعر في ملصق الباركود</label><select id="labelPrice"><option 
+value="yes">نعم</option><option value="no">لا</option></select></div><div class="field"><label>إظهار اسم 
+المحل</label><select id="labelShop"><option value="yes">نعم</option><option value="no">لا</option></select></div><div 
+class="field"><label>إظهار كود الصنف</label><select id="labelCode"><option value="yes">نعم</option><option 
+value="no">لا</option></select></div><div class="field"><label>إظهار اسم الصنف</label><select id="labelName"><option 
+value="yes">نعم</option><option value="no">لا</option></select></div><div class="field"><label>عرض ورقة مخصص 
+(مم)</label><input id="customPaperWidth" type="number" min="20" placeholder="العرض"></div><div 
+class="field"><label>ارتفاع ملصق مخصص (مم)</label><input id="customPaperHeight" type="number" min="10" 
+placeholder="الارتفاع"></div><div class="field"><label>إظهار الهاتف في الفاتورة</label><select 
+id="receiptPhone"><option value="no">لا</option><option value="yes">نعم</option></select></div><div 
+class="field"><label>إظهار اسم العميل</label><select id="receiptCustomer"><option value="yes">نعم</option><option 
+value="no">لا</option></select></div><div class="field"><label>إظهار طريقة الدفع</label><select 
+id="receiptPayment"><option value="yes">نعم</option><option value="no">لا</option></select></div><div class="field 
+span2"><label>رسالة أسفل الفاتورة</label><input id="receiptFooter" placeholder="شكرًا لزيارتكم"></div><div 
+class="field"><label>اتجاه ورق A4/A5</label><select id="receiptOrientation"><option 
+value="portrait">طولي</option><option value="landscape">عرضي</option></select></div><div class="field"><label>عدد نسخ 
+الفاتورة</label><input id="receiptCopies" type="number" min="1" max="20" step="1" value="1"></div><div 
+class="field"><label>الرصيد الافتتاحي للخزنة</label><input id="openingCash" type="number" min="0" value="0"></div><div 
+class="field"><label>⚠️ مهلة سداد مديونية العملاء (بالأيام)</label><input id="customerCreditDays" type="number" 
+min="1" max="365" placeholder="15"></div><div class="field"><label>⏰ مهلة سداد مستحقات الموردين 
+(بالأيام)</label><input id="supplierCreditDays" type="number" min="1" max="365" placeholder="30"></div></div><div 
+class="panel" style="margin-top:16px;background:#f8fafc"><b>حالة قاعدة البيانات المحلية</b><p><span id="storageStatus" 
+class="tag orange">جارٍ الاتصال...</span></p><p id="storageInfo" class="muted" style="font-size:12px">جارٍ قياس مساحة 
+التخزين...</p><p class="muted" style="font-size:12px">قاعدة بيانات SQLite محلية. يحتفظ البرنامج بآخر نسختين داخليتين، 
+والنسخ الخارجية أدناه تظل منفصلة عن مجلد تثبيت البرنامج وبياناته المحلية.</p></div><div class="panel" 
+style="margin-top:16px"><div class="panelhead"><h2>النسخ الاحتياطي الخارجي</h2><span id="externalBackupStatus" 
+class="tag orange">جارٍ فحص المسار...</span></div><p class="eapos-backup-help">يفضل البرنامج الحفظ على قرص غير C مثل 
+D:\EaPOS_Backups، وإذا لم يتوفر قرص آخر يطلب منك البرنامج توصيل قرص خارجي أو اختيار مسار غير C. النسخ هنا ملفات مستقلة 
+يتم فحص سلامتها قبل الاستعادة، وستظل محفوظة عند إلغاء تثبيت البرنامج طالما أنك لم تحذف مجلدها بنفسك.</p><p 
+id="externalBackupPath" class="eapos-backup-path muted">جارٍ تحديد مكان النسخ...</p>
+  index.html:331:<div style="margin:8px 0;padding:10px 14px;background:#ecfdf5;border:1px solid 
+#6ee7b7;border-radius:6px;color:#065f46;font-size:13px;display:flex;align-items:center;gap:8px">
+  index.html:332:  <span style="font-size:18px">🛡️</span>
+  index.html:333:  <div><b>النسخ الاحتياطي التلقائي عند إغلاق البرنامج:</b> مفعل دائماً لإنشاء نسخة احتياطية آمنة قبل 
+الخروج لحماية جميع العمليات.</div>
+  index.html:346:// EaPOS Preview Storage v2: IndexedDB for browser testing; production Windows build will use native 
+SQLite.
+  index.html:347:const DB_NAME='EaPOSPreviewDB_v5', DB_STORE='app_state', DB_KEY='main', BACKUP_STORE='auto_backups', 
+AUTO_BACKUP_LIMIT=2;
+> index.html:348:const DEFAULT_SETTINGS={shopName:'محل الكهرباء',shopPhone:'',shopAddress:'',showShopName:'yes',showSho
+pPhone:'yes',showShopAddress:'yes',appLanguage:'ar',numberFormat:'arabic',receiptWidth:'80mm',labelSize:'50×30 mm',rece
+iptPrinter:'',barcodePrinter:'',labelPrice:'yes',labelShop:'yes',labelCode:'yes',labelName:'yes',customPaperWidth:'',cu
+stomPaperHeight:'',receiptPhone:'no',receiptCustomer:'yes',receiptPayment:'yes',receiptFooter:'شكرًا 
+لزيارتكم',receiptCopies:1,receiptOrientation:'portrait'};
+  index.html:349:const ARRAY_KEYS=['items','sales','purchases','quotations','purchaseReturns','salesReturns','suppliers
+','customers','maintenance','technicians','expenses','stocktakes','supplierPayments','customerPayments','cashMovements'
+,'stockMovements','cardTransactions','auditLog','shifts','customerCredits','supplierCredits','voidedSales'];
+  index.html:350:// Arabic-insensitive matching: ا matches أ/إ/آ, and diacritics are ignored.
+  index.html:351:function normSearch(v=''){return String(v??'').normalize('NFKD').replace(/[\u064B-\u065F\u0670\u0640]/
+g,'').replace(/[أإآٱ]/g,'ا').replace(/[ىي]/g,'ي').replace(/ة/g,'ه').toLocaleLowerCase('ar-EG').trim()}
+  index.html:431:};
+  index.html:432:function finishSale(pay){if(!cart.length){toast('أضف صنفًا أولًا');return}for(let c of cart){let 
+it=db.items.find(x=>x.id===c.id);if(it.qty<c.qty){toast('الكمية غير كافية: '+it.name);return}}
+> index.html:433:let 
+total=cart.reduce((s,x)=>s+x.price*x.qty,0),sale={id:nextId('S',db.sales),date:($('saleDate')?.value?new 
+Date($('saleDate').value+'T12:00:00').toISOString():new Date().toISOString()),customer:$('saleCustomer').value||'عميل 
+نقدي',pay,total,items:cart.map(x=>({...x,cost:(Number(db.items.find(it=>it.id===x.id)?.avgCost ?? db.items.find(it=>it.
+id===x.id)?.cost)||0)*(Number(x.unitFactor)>0?Number(x.unitFactor):1)})),paid:pay==='آجل'?0:total,returned:0};cart.forE
+ach(c=>db.items.find(x=>x.id===c.id).qty-=c.qty);db.sales.push(sale);audit('sale_created',{saleId:sale.id,total:sale.to
+tal});persist();printReceipt(sale);clearCart();$('saleCustomer').value='';toast('تم حفظ الفاتورة '+sale.id)}
+> index.html:434:function printReceipt(s){let w=window.open('','_blank','width=420,height=650');if(!w){toast('اسمح 
+بفتح نافذة الطباعة');return}const width=db.settings.receiptWidth||'80mm',paper=width==='58mm'?'52mm':width==='80mm'?'72
+mm':width==='A5'?'140mm':'190mm',font=Number(db.settings.receiptFont)||13;w.document.write(`<html dir="rtl"><meta 
+charset="utf-8"><body style="font-family:Tahoma;text-align:center;width:${paper};margin:auto;font-size:${font}px"><h3>$
+{db.settings.shopName}</h3><b>فاتورة بيع ${s.id}</b><p>${new 
+Date(s.date).toLocaleString((db?.settings?.numberFormat==='latin')?'en-US':'ar-EG')}</p><hr>${s.items.map(x=>`<div 
+style="display:flex;justify-content:space-between;gap:8px"><span>${x.name} × 
+${x.qty}</span><span>${money(x.price*x.qty)}</span></div>`).join('')}<hr><h3>الإجمالي: 
+${money(s.total)}</h3>${db.settings.receiptShowPay!=='no'?`<p>طريقة الدفع: 
+${s.pay}</p>`:''}${db.settings.receiptShowCustomer!=='no'?`<p>العميل: 
+${s.customer}</p>`:''}${db.settings.receiptPhone==='yes'?`<p>الهاتف: ${s.phone||''}</p>`:''}<p>شكرًا 
+لزيارتكم</p><script>window.onload=()=>window.print()<\/script>
+  index.html:435:
+  index.html:436:
+  index.html:437:
+  index.html:662:function saveMaintenance(id){let x={id:id||nextId('M',db.maintenance),customer:$('mName').value,phone:
+$('mPhone').value,address:$('mAddress').value,fault:$('mFault').value,faultDate:$('mFaultDate').value,date:$('mFaultDat
+e').value?new Date($('mFaultDate').value+'T12:00:00').toISOString():new 
+Date().toISOString()};if(!x.customer&&!x.fault){toast('اكتب اسم العميل أو العطل');return}let 
+old=db.maintenance.find(a=>a.id===id);if(old)Object.assign(old,x);else 
+db.maintenance.push(x);persist();closeModal();renderMaintenance();toast('تم تسجيل الصيانة')}
+  index.html:663:function renderMaintenance(){let q=normSearch($('maintSearch')?.value||'');const 
+rows=db.maintenance.filter(x=>normSearch(x.customer+' '+x.phone+' '+x.address+' '+x.fault).includes(q));$('maintRows').
+innerHTML=rows.map(x=>`<tr><td>${x.customer||'—'}</td><td>${x.phone||'—'}</td><td>${x.address||'—'}</td><td>${x.fault||
+'—'}</td><td>${x.faultDate||String(x.date||'').slice(0,10)||'—'}</td></tr>`).join('')||'<tr><td colspan="5" 
+class="empty">لا توجد سجلات</td></tr>'}
+> index.html:664:function printMaintenance(id){let 
+x=db.maintenance.find(a=>a.id===id),w=window.open('','_blank');if(!x||!w)return;w.document.write(`<html dir=rtl><meta 
+charset=utf-8><body style="font-family:Tahoma"><h2>${db.settings.shopName}</h2><h3>استلام صيانة</h3><p>اسم العميل: 
+${x.customer||''}</p><p>رقم التليفون: ${x.phone||''}</p><p>العنوان: ${x.address||''}</p><p>العطل: 
+${x.fault||''}</p><p>التاريخ: 
+${x.faultDate||String(x.date||'').slice(0,10)}</p><script>window.onload=()=>print()<\\/script>
+  index.html:665:
+  index.html:666:
+  index.html:667:`);w.document.close()}
+  index.html:691:  $('repCredit').textContent=money(totalDue);
+  index.html:692:}
+> index.html:693:function saveSettings(){db.settings={...db.settings,shopName:$('shopName').value,receiptWidth:$('recei
+ptWidth').value,labelSize:$('labelSize').value,receiptPrinter:$('receiptPrinter').value,barcodePrinter:$('barcodePrinte
+r').value,labelPrice:$('labelPrice').value,labelShop:$('labelShop').value,labelCode:$('labelCode')?.value||'yes',labelN
+ame:$('labelName')?.value||'yes',customPaperWidth:$('customPaperWidth')?.value||'',customPaperHeight:$('customPaperHeig
+ht')?.value||'',receiptPhone:$('receiptPhone')?.value||'no',receiptCustomer:$('receiptCustomer')?.value||'yes',receiptP
+ayment:$('receiptPayment')?.value||'yes'};persist();toast('تم حفظ إعدادات وتصميم الطباعة');}
+  index.html:694:function invoiceDesigner(){const sample={id:'SAMPLE-0001',date:new 
+Date().toISOString(),customer:'عميل تجريبي',pay:'نقدي',total:350,items:[{name:'شاحن سريع',qty:2,price:125},{name:'كابل 
+USB',qty:2,price:50}]};modal('مصمم الفواتير',`<div class="formgrid"><div class="field"><label>مقاس 
+الورق</label><select id="designerReceiptWidth"><option>58mm</option><option>80mm</option><option>A5</option><option>A4<
+/option></select></div><div class="field"><label>حجم الخط</label><select id="designerReceiptFont"><option 
+value="12">صغير</option><option value="14" selected>متوسط</option><option value="16">كبير</option></select></div><div 
+class="field"><label>اسم العميل</label><select id="designerShowCustomer"><option value="yes">إظهار</option><option 
+value="no">إخفاء</option></select></div><div class="field"><label>طريقة الدفع</label><select 
+id="designerShowPay"><option value="yes">إظهار</option><option value="no">إخفاء</option></select></div></div><div 
+id="invoicePreview" style="border:1px dashed #94a3b8;background:#fff;color:#111;padding:16px;margin:14px 
+auto;max-width:360px;text-align:center;font-size:14px"><b>${db.settings.shopName||'اسم المحل'}</b><hr><b>فاتورة 
+${sample.id}</b><p>${new Date(sample.date).toLocaleString((db?.settings?.numberFormat==='latin')?'en-US':'ar-EG')}</p>$
+{sample.items.map(x=>`<div style="display:flex;justify-content:space-between"><span>${x.name} × 
+${x.qty}</span><span>${money(x.qty*x.price)}</span></div>`).join('')}<hr><b>الإجمالي ${money(sample.total)}</b><p>عميل 
+تجريبي — نقدي</p></div><p class="muted">اختر المقاس والبيانات ثم احفظ التصميم. المعاينة هنا نموذج، والطباعة الفعلية 
+تتبع إعدادات المتصفح حتى تجهيز نسخة Windows.</p>`,`<button class="btn" onclick="closeModal()">إغلاق</button><button 
+class="btn primary" onclick="saveInvoiceDesign()">حفظ التصميم</button>`);$('designerReceiptWidth').value=db.settings.re
+ceiptWidth||'80mm';$('designerReceiptFont').onchange=()=>{ 
+$('invoicePreview').style.fontSize=$('designerReceiptFont').value+'px';};}
+  index.html:695:function saveInvoiceDesign(){db.settings.receiptWidth=$('designerReceiptWidth').value;db.settings.rece
+iptFont=$('designerReceiptFont').value;db.settings.receiptShowCustomer=$('designerShowCustomer').value;db.settings.rece
+iptShowPay=$('designerShowPay').value;persist();if($('receiptWidth'))$('receiptWidth').value=db.settings.receiptWidth;t
+oast('تم حفظ تصميم الفاتورة');closeModal();}
+  index.html:696:
+> index.html:697:function barcodeDesigner(){let x=db.items[0]||{name:'اسم 
+الصنف',code:'IT00001',barcode:'2000000000001',price:100};modal('مصمم ملصق الباركود',`<div class="formgrid"><div 
+class="field"><label>مقاس الملصق</label><select id="designerLabelSize"><option>30×20 mm</option><option>40×25 
+mm</option><option>50×30 mm</option><option>60×40 mm</option><option>مخصص</option></select></div><div 
+class="field"><label>حجم الخط</label><select id="designerLabelFont"><option value="10">صغير</option><option value="12" 
+selected>متوسط</option><option value="14">كبير</option></select></div><div class="field"><label>الصنف 
+للمعاينة</label><select id="designerLabelItem">${db.items.map(i=>`<option 
+value="${i.id}">${i.name}</option>`).join('')}</select></div></div><div id="labelPreview" style="border:1px dashed 
+#94a3b8;padding:14px;width:250px;text-align:center;margin:14px auto;background:white;color:#111">${db.settings.labelSho
+p==='yes'?`<b>${db.settings.shopName}</b><br>`:''}${db.settings.labelName!=='no'?`<div 
+style="font-size:14px;margin:8px">${x.name}</div>`:''}<svg id="fakebarcode" width="210" height="55"></svg><div>${x.barc
+ode}</div>${db.settings.labelCode!=='no'?`<small>${x.code}</small><br>`:''}${db.settings.labelPrice==='yes'?`<b>${money
+(x.price)}</b>`:''}</div><p class="muted">تقدر تختار المقاس والصنف وتحدد البيانات الظاهرة. احفظ المقاس من الإعدادات 
+الرئيسية.</p>`,`<button class="btn" onclick="closeModal()">إغلاق</button><button class="btn primary" 
+onclick="saveBarcodeDesign()">حفظ التصميم</button><button class="btn" onclick="window.print()">طباعة 
+المعاينة</button>`);$('designerLabelSize').value=db.settings.labelSize||'50×30 
+mm';$('designerLabelItem').onchange=()=>{const a=db.items.find(i=>i.id===$('designerLabelItem').value);if(a){$('labelPr
+eview').querySelector('div').textContent=a.name;}};drawBarcode()}
+  index.html:698:function saveBarcodeDesign(){db.settings.labelSize=$('designerLabelSize').value;db.settings.labelFont=
+$('designerLabelFont').value;persist();if($('labelSize'))$('labelSize').value=db.settings.labelSize;toast('تم حفظ 
+تصميم الباركود');closeModal();}
+  index.html:699:
+  index.html:700:function drawBarcode(){let svg=$('fakebarcode');if(!svg)return;let seed=String(Date.now());for(let 
+i=0;i<75;i++){let r=Math.random()>.5?2:1,rect=document.createElementNS('http://www.w3.org/2000/svg','rect');rect.setAtt
+ribute('x',i*2.8);rect.setAttribute('y',0);rect.setAttribute('width',r);rect.setAttribute('height',55);rect.setAttribut
+e('fill','#111');svg.appendChild(rect)}}
+> index.html:701:function printLabel(id){let x=db.items.find(a=>a.id===id);modal('طباعة باركود — '+x.name,`<div 
+style="text-align:center;border:1px dashed #aaa;padding:15px;width:260px;margin:auto"><b>${db.settings.labelShop==='yes
+'?db.settings.shopName:''}</b>${db.settings.labelName!=='no'?`<p>${x.name}</p>`:''}<div style="font-size:26px;letter-sp
+acing:2px">▌▍▌▌▍▌▍▌▌▍▌</div><p>${x.barcode}</p>${db.settings.labelCode!=='no'?`<small>${x.code}</small>`:''}${db.settin
+gs.labelPrice==='yes'?`<b>${money(x.price)}</b>`:''}</div><p class="muted">الملصق تجريبي؛ يدعم إعداد المقاس من 
+الإعدادات.</p>`,`<button class="btn" onclick="closeModal()">إغلاق</button><button class="btn primary" 
+onclick="window.print()">طباعة</button>`)}
+  index.html:702:async function exportData(){try{await persistQueue;const 
+backup={format:'EaPOS-backup',version:2,createdAt:new Date().toISOString(),data:db};let blob=new Blob([JSON.stringify(b
+ackup,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.down
+load='EaPOS-backup-'+new Date().toISOString().replace(/[:.]/g,'-').slice(0,19)+'.json';document.body.appendChild(a);a.c
+lick();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('تم تجهيز النسخة 
+الاحتياطية')}catch(err){toast('فشل إنشاء النسخة: '+err.message)}}
+  index.html:703:function importData(e){let f=e.target.files?.[0];if(!f)return;let r=new 
+FileReader();r.onload=async()=>{try{const parsed=JSON.parse(r.result);let payload=null;if(parsed&&typeof 
+parsed==='object'){if(parsed.data&&typeof 
+parsed.data==='object'&&Array.isArray(parsed.data.items)){payload=parsed.data;}else 
+if(Array.isArray(parsed.items)){payload=parsed;}else if(parsed.format==='EaPOS-backup'&&parsed.data){payload=parsed.dat
+a;}}if(!payload||!Array.isArray(payload.items)||!Array.isArray(payload.sales))throw new Error('تركيب ملف النسخة غير 
+صحيح أو تالف');if(!confirm('سيتم استبدال بيانات البرنامج بالكامل بالنسخة المختارة وتحديث قاعدة البيانات. هل تريد 
+المتابعة؟'))return;db=normalizeDatabase(payload);if(window.eaposNative?.saveState){await 
+window.eaposNative.saveState(db);}await persist();renderAll();toast('تمت استعادة كافة البيانات بنجاح 
+('+db.items.length+' صنف)');if(typeof 
+refreshExternalBackups==='function')refreshExternalBackups();}catch(err){toast('تعذر استعادة النسخة: 
+'+err.message);}finally{e.target.value='';}};r.readAsText(f);}
+  index.html:704:function renderAll(){renderItems();renderStock();renderSuppliers();renderCustomers();renderQuotations(
+);renderExpenses();renderPurchases();renderPurchaseReturns();renderReturns();renderReports();renderQuickItems();renderS
+tockHistory();refreshHome()}
+  index.html:731:for(const ret of returns){for(const it of ret.items||[]){const key=it.id||it.name,qty=Number(it.qty||0
+),price=Number(it.price||0),item=db.items.find(x=>x.id===it.id),unitCost=Number(it.cost??item?.avgCost??item?.cost??0);
+returnedRevenue+=qty*price;returnedCost+=qty*unitCost;if(by[key]){by[key].qty-=qty;by[key].revenue-=qty*price;by[key].c
+ostTotal-=qty*unitCost;}}}return {by:Object.values(by).filter(x=>x.qty>0),revenue:revenue-returnedRevenue,cost:cost-ret
+urnedCost,returnedRevenue,profit:(revenue-returnedRevenue)-(cost-returnedCost)}}
+  index.html:732:const _refreshHomePhase4=refreshHome;refreshHome=function(){_refreshHomePhase4();const now=new Date(),
+today=db.sales.filter(s=>sameLocalDay(s.date,now)),todayReturns=(db.salesReturns||[]).filter(r=>sameLocalDay(r.date,now
+)),month=db.sales.filter(s=>{const d=new Date(s.date);return d.getFullYear()===now.getFullYear()&&d.getMonth()===now.ge
+tMonth()}),monthReturns=(db.salesReturns||[]).filter(r=>{const d=new Date(r.date);return d.getFullYear()===now.getFullY
+ear()&&d.getMonth()===now.getMonth()}),tm=salesMetricsFor(today,todayReturns),mm=salesMetricsFor(month,monthReturns);if
+($('monthSales'))$('monthSales').textContent=money(mm.revenue);if($('todayNetSales'))$('todayNetSales').textContent=mon
+ey(tm.revenue);if($('todayCost'))$('todayCost').textContent=money(tm.cost);if($('todayGrossProfit'))$('todayGrossProfit
+').textContent=money(tm.profit);if($('monthCost'))$('monthCost').textContent=money(mm.cost);if($('monthGrossProfit'))$(
+'monthGrossProfit').textContent=money(mm.profit);if($('homeSoldItems'))$('homeSoldItems').innerHTML=tm.by.map(x=>`<tr><
+td>${x.name}</td><td>${x.qty}</td><td>${money(x.cost)}</td><td>${money(x.price)}</td><td>${money(x.revenue)}</td><td>${
+money(x.costTotal)}</td><td><b>${money(x.revenue-x.costTotal)}</b></td></tr>`).join('')||'<tr><td colspan="7" 
+class="empty">لا توجد أصناف مباعة اليوم</td></tr>'};
+> index.html:733:const _goPhase4=go;go=function(page){if(page==='expenses'||page==='shifts')page='cashbox';if(page==='s
+upplierLedger')page='suppliers';if(page==='ledger')page='items';_goPhase4(page);const 
+titles={home:'الرئيسية',sales:'المبيعات',returns:'المبيعات — المرتجعات',purchases:'المشتريات',preturn:'المشتريات — 
+المرتجعات',items:'المخزن',stock:'الجرد',suppliers:'الموردون',customers:'العملاء',cashbox:'الخزنة 
+والمصروفات',reports:'التقارير',settings:'تصميم الطباعة والإعدادات'};if(titles[page]&&$('pageTitle'))$('pageTitle').text
+Content=titles[page];if(page==='stock')renderInvoiceAudit();if(page==='suppliers')renderSupplierLedger();if(page==='cas
+hbox'){renderCashbox();renderExpenses();}if(page==='items'){renderStock();renderStockLedger();}if(page==='settings'){co
+nst z=db.settings||{};[['shopName','shopName'],['receiptWidth','receiptWidth'],['labelSize','labelSize'],['receiptPrint
+er','receiptPrinter'],['barcodePrinter','barcodePrinter'],['labelPrice','labelPrice'],['labelShop','labelShop'],['label
+Code','labelCode'],['labelName','labelName'],['customPaperWidth','customPaperWidth'],['customPaperHeight','customPaperH
+eight'],['receiptPhone','receiptPhone'],['receiptCustomer','receiptCustomer'],['receiptPayment','receiptPayment'],['ope
+ningCash','openingCash'],['customerCreditDays','customerCreditDays'],['supplierCreditDays','supplierCreditDays']].forEa
+ch(([id,key])=>{if($(id)&&z[key]!==undefined)$(id).value=z[key]});}};
+  index.html:734:const _renderAllPhase4=renderAll;renderAll=function(){_renderAllPhase4();if($('auditInvoices'))renderI
+nvoiceAudit();if($('homeSoldItems'))refreshHome();if($('supplierLedgerRows'))renderSupplierLedger();if($('expenseRows')
+)renderExpenses();};
+  index.html:735:if($('auditDate'))$('auditDate').value=dateKeyLocal(new Date());
+  index.html:736:
+  index.html:784:async function saveOpenShift(){const opening=Number($('shOpening').value),user=$('shUser').value.trim(
+);if(!Number.isFinite(opening)||opening<0||!user)return toast('أدخل اسم المدير ورصيدًا صحيحًا');try{const record=await 
+window.eaposNative.openShift({id:nextId('SHIFT',db.shifts),user,openingCash:opening,openedAt:new Date().toISOString()})
+;db.shifts.push(record);audit('workday_open',{id:record.id,user,opening});closeModal();renderShifts();toast('تم بدء 
+يوم العمل وترحيل رصيد الخزنة');}catch(err){toast('تعذر بدء يوم العمل: '+err.message)}}
+  index.html:785:function closeShift(){const s=activeShift();if(!s)return toast('لا يوجد يوم عمل مفتوح');const 
+expected=shiftTotals(s).expected;modal('إقفال يوم العمل',`<p>النقدية المتوقعة في الدرج: 
+<b>${money(expected)}</b></p><p class="muted">الفيزا منفصلة ولا تدخل في درج النقدية. سيتم حفظ تقرير اليوم دون حذف أي 
+فواتير أو حركات.</p><div class="formgrid">${field('النقدية الفعلية بعد 
+العد','shActual',String(expected),'number',expected)}${field('ملاحظات الإقفال','shNote','اختياري')}</div>`,`<button 
+class="btn" onclick="closeModal()">رجوع</button><button class="btn red" onclick="saveCloseShift('${s.id}')">تأكيد 
+إقفال اليوم</button>`)}
+> index.html:786:async function saveCloseShift(id){const 
+s=db.shifts.find(x=>x.id===id&&x.status==='مفتوحة');if(!s)return toast('يوم العمل غير متاح');const 
+actual=Number($('shActual').value);if(!Number.isFinite(actual)||actual<0)return toast('أدخل مبلغًا صحيحًا');try{const 
+closed=await window.eaposNative.closeShift({id,actualCash:actual,note:$('shNote').value});Object.assign(s,closed);close
+Modal();renderShifts();renderCashbox();toast(`تم إقفال يوم العمل. ${closed.variance===0?'الخزنة 
+مطابقة':closed.variance<0?'يوجد عجز':'يوجد زيادة'} بقيمة 
+${money(Math.abs(closed.variance))}`);window.printShiftZReport?.(id);}catch(err){toast('تعذر إقفال اليوم: 
+'+err.message)}}
+  index.html:787:async function reopenLastShift(){if(activeShift())return toast('أقفل يوم العمل الحالي أولاً');const 
+last=db.shifts.filter(x=>x.status==='مغلقة').at(-1);if(!last)return toast('لا يوجد يوم سابق لإعادة فتحه');modal('إعادة 
+فتح آخر يوم مغلق',`<p>هل تريد إعادة فتح اليوم رقم <b>${escapeHtml(last.id)}</b>؟ سيحتفظ البرنامج بتقرير الإقفال السابق 
+في سجل المراجعة.</p>`,`<button class="btn" onclick="closeModal()">إلغاء</button><button class="btn red" 
+onclick="confirmReopenShift('${last.id}')">نعم، إعادة الفتح</button>`)}
+  index.html:788:async function confirmReopenShift(id){try{const reopened=await 
+window.eaposNative.reopenShift({id});const 
+i=db.shifts.findIndex(x=>x.id===id);if(i>=0)db.shifts[i]=reopened;closeModal();renderShifts();toast('تمت إعادة فتح 
+اليوم. يمكنك إجراء التصحيح ثم إقفاله مرة أخرى.')}catch(err){toast('تعذر إعادة فتح اليوم: '+err.message)}}
+  index.html:789:function renderShifts(){if(!$('shiftRows'))return;const active=activeShift();$('shiftState').textConte
+nt=active?'مفتوحة':'مغلقة';$('shiftStartInfo').textContent=active?`${active.user} — ${new 
+Date(active.openedAt).toLocaleString((db?.settings?.numberFormat==='latin')?'en-US':'ar-EG')}`:'لا يوجد يوم عمل 
+مفتوح';$('shiftExpected').textContent=active?money(shiftTotals(active).expected):'0 ج.م';const last=db.shifts.filter(x=
+>x.status==='مغلقة').at(-1);$('shiftVariance').textContent=last?money(last.variance):'—';$('shiftRows').innerHTML=db.sh
+ifts.slice().reverse().map(s=>{const z=shiftTotals(s);return `<tr><td>${s.id} — ${s.user}</td><td>${new 
+Date(s.openedAt).toLocaleString((db?.settings?.numberFormat==='latin')?'en-US':'ar-EG')}</td><td>${s.closedAt?new Date(
+s.closedAt).toLocaleString((db?.settings?.numberFormat==='latin')?'en-US':'ar-EG'):'—'}</td><td>${money(s.openingCash)}
+</td><td>${money(s.expectedCash??z.expected)}</td><td>${s.actualCash===undefined?'—':money(s.actualCash)}</td><td>${s.v
+ariance===undefined?'—':money(s.variance)}</td><td><span class="tag 
+${s.status==='مفتوحة'?'green':''}">${s.status}</span></td></tr>`}).join('')||'<tr><td colspan="8" class="empty">لم يتم 
+فتح ورديات بعد</td></tr>'}
+  index.html:792:function shiftActivitySummary(s){const inPeriod=x=>sameLocalDay(x.date,new 
+Date(s.openedAt)),sum=(key)=> (db[key]||[]).filter(inPeriod).reduce((a,x)=>a+Number(x.total||x.amount||0),0),count=(key
+)=>(db[key]||[]).filter(inPeriod).length;return {salesCount:count('sales'),sales:sum('sales'),salesReturnsCount:count('
+salesReturns'),salesReturns:sum('salesReturns'),purchaseCount:count('purchases'),purchases:sum('purchases'),purchaseRet
+urnsCount:count('purchaseReturns'),purchaseReturns:sum('purchaseReturns'),customerCollections:sum('customerPayments'),s
+upplierPayments:sum('supplierPayments'),expenses:(db.expenses||[]).filter(x=>x.status!=='void'&&String(x.date||'').slic
+e(0,10)===(s.businessDate||String(s.openedAt).slice(0,10))).reduce((a,x)=>a+Number(x.amount||0),0)}}
+  index.html:793:// EaPOS Production Shift, Z-Report and User Management
+> index.html:794:window.printShiftZReport=async function(shiftId){
+  index.html:795:  const s=(db.shifts||[]).find(x=>x.id===shiftId);
+  index.html:796:  if(!s)return toast('بيانات الوردية غير موجودة');
+  index.html:797:  const z=shiftTotals(s);
+  index.html:836:  try{
+  index.html:837:    if(window.eaposNative?.printHtml){
+> index.html:838:      await window.eaposNative.printHtml({html,printerName:db.settings?.receiptPrinter||'',pageSize:db
+.settings?.receiptWidth||'80mm',copies:1});
+  index.html:839:      toast('تم إرسال تقرير Z للطابعة');
+  index.html:840:    }else{
+  index.html:841:      printWin(html);
+  index.html:852:window.saveQuotation=async function(id){const 
+customer=$('qCustomer')?.value.trim();if(!customer)return toast('اكتب اسم العميل');if(!quoteCart.length)return 
+toast('أضف صنفًا واحدًا على الأقل');const 
+total=Number(quoteCart.reduce((n,x)=>n+Number(x.qty)*Number(x.price),0).toFixed(2));const 
+record={id:id||nextId('Q',db.quotations||[]),customer,date:$('qDate')?.value||new Date().toISOString().slice(0,10),vali
+dDays:Math.max(1,Number($('qValidity')?.value)||7),notes:$('qNotes')?.value||'',items:JSON.parse(JSON.stringify(quoteCa
+rt)),subtotal:total,total,status:'مفتوح',createdAt:new Date().toISOString()};try{await 
+window.eaposNative.upsertRecord('quotations',record);const state=await 
+window.eaposNative.loadState();db.quotations=state.quotations||[];closeModal();renderQuotations();toast('تم حفظ عرض 
+السعر دون التأثير على المخزون');}catch(err){toast('تعذر حفظ عرض السعر: '+err.message);}};
+  index.html:853:window.renderQuotations=function(){const el=$('quoteRows');if(!el)return;const 
+q=normSearch($('quoteSearch')?.value||'');const rows=(db.quotations||[]).filter(x=>normSearch([x.id,x.customer].join(' 
+')).includes(q)).slice().reverse();el.innerHTML=rows.map(x=>`<tr><td>${escapeHtml(x.id)}</td><td>${escapeHtml(String(x.
+date||'').slice(0,10))}</td><td>${escapeHtml(x.customer||'')}</td><td>${(x.items||[]).length}</td><td>${money(x.total)}
+</td><td>${escapeHtml(x.status||'مفتوح')}</td><td><button class="btn small" 
+onclick="openQuotation('${x.id}')">تعديل</button> <button class="btn small" 
+onclick="printQuotation('${x.id}')">طباعة</button> <button class="btn small green" 
+onclick="convertQuotationToSale('${x.id}')">تحويل لبيع</button></td></tr>`).join('')||'<tr><td colspan="7" 
+class="empty">لا توجد عروض أسعار</td></tr>';};
+> index.html:854:window.printQuotation=function(id){const q=(db.quotations||[]).find(x=>x.id===id);if(!q)return;const l
+ines=(q.items||[]).map(x=>`<tr><td>${escapeHtml(x.name)}</td><td>${x.qty}</td><td>${money(x.price)}</td><td>${money(Num
+ber(x.qty)*Number(x.price))}</td></tr>`).join('');const html=`<html dir="rtl"><meta charset="utf-8"><body 
+style="font-family:Tahoma;padding:24px"><h2>${escapeHtml(db.settings.shopName||'EaPOS')}</h2><h3>عرض سعر رقم 
+${escapeHtml(q.id)}</h3><p>العميل: ${escapeHtml(q.customer)}</p><p>التاريخ: ${escapeHtml(q.date)} — صالح لمدة 
+${q.validDays||7} أيام</p><table style="width:100%;border-collapse:collapse" border="1" 
+cellpadding="8"><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr>${lines}</table><h3>الإجمالي: ${mo
+ney(q.total)}</h3><p>${escapeHtml(q.notes||'')}</p>`;if(window.eaposNative?.printHtml)window.eaposNative.printHtml({htm
+l,printerName:db.settings?.receiptPrinter||'',pageSize:db.settings?.receiptWidth||'A4',copies:1}).catch(e=>toast(e.mess
+age));else printWin(html);};
+  index.html:855:window.convertQuotationToSale=function(id){const q=(db.quotations||[]).find(x=>x.id===id);if(!q)return
+;window.currentQuoteId=id;cart=JSON.parse(JSON.stringify(q.items||[]));$('saleCustomer').value=q.customer||'';if($('sal
+eDate'))$('saleDate').value=new Date().toISOString().slice(0,10);renderCart();closeModal();go('sales');toast('تم نقل 
+أصناف عرض السعر إلى فاتورة البيع؛ راجع الكميات والأسعار ثم أتمم البيع');};
+  index.html:856:
+  index.html:857:window.renderUsers=function(){
+  index.html:1030:function showSupplierStatement(sid){const s=db.suppliers.find(x=>x.id===sid);if(!s)return;const f=$('
+supplierLedgerFrom')?.value||'',t=$('supplierLedgerTo')?.value||'',events=[];db.purchases.filter(x=>x.supplierId===sid)
+.forEach(x=>events.push({date:x.date,label:'فاتورة شراء '+x.id,debit:Number(x.total||0),credit:0,ref:x.id}));(db.purcha
+seReturns||[]).filter(x=>x.supplierId===sid).forEach(x=>events.push({date:x.date,label:'مرتجع 
+شراء',debit:0,credit:Number(x.total||0),ref:x.id}));const recordedLater=db.supplierPayments.filter(x=>x.supplierId===si
+d&&!x.initial).reduce((a,x)=>a+Number(x.amount||0),0);const 
+explicitInitial=db.purchases.filter(x=>x.supplierId===sid).reduce((a,x)=>a+Number(x.initialPaid||0),0);const legacyInit
+ial=Math.max(0,db.purchases.filter(x=>x.supplierId===sid).reduce((a,x)=>a+Number(x.paid||0),0)-recordedLater-explicitIn
+itial);if(legacyInitial>0)events.push({date:new Date().toISOString(),label:'مدفوعات سابقة غير 
+مفصلة',debit:0,credit:legacyInitial,ref:'LEGACY'});db.purchases.filter(x=>x.supplierId===sid).forEach(x=>{const 
+hasInitial=Number(x.initialPaid||0);if(hasInitial>0)events.push({date:x.date,label:'مدفوع عند تسجيل الفاتورة',debit:0,c
+redit:hasInitial,ref:x.id});});db.supplierPayments.filter(x=>x.supplierId===sid&&!x.initial).forEach(x=>events.push({da
+te:x.date,label:'دفعة للمورد',debit:0,credit:Number(x.amount||0),ref:x.id}));events.sort((a,b)=>String(a.date).localeCo
+mpare(String(b.date)));let balance=0;const rows=events.filter(x=>(!f||String(x.date).slice(0,10)>=f)&&(!t||String(x.dat
+e).slice(0,10)<=t));$('supplierStatementTitle').textContent='كشف حساب: 
+'+s.name;$('supplierStatementRows').innerHTML=rows.map(x=>{balance+=x.debit-x.credit;return `<tr><td>${String(x.date||'
+').slice(0,10)}</td><td>${x.label}</td><td>${money(x.debit)}</td><td>${money(x.credit)}</td><td>${money(balance)}</td><
+td>${x.ref}</td></tr>`}).join('')||'<tr><td colspan="6" class="empty">لا توجد حركات في 
+الفترة</td></tr>';$('supplierStatement').style.display='block';}
+  index.html:1031:function renderCustomerLedger(){const q=normSearch($('customerLedgerSearch')?.value||'');const 
+names=[...new Set([...db.customers.map(x=>x.name),...db.sales.map(x=>x.customer).filter(Boolean)])];const a=names.filte
+r(n=>normSearch(n).includes(q)).map(name=>({name,...customerDueByName(name)}));$('customerLedgerRows').innerHTML=a.map(
+x=>`<tr><td>${escapeHtml(x.name)}</td><td>${money(x.total)}</td><td>${money(x.paid)}</td><td><b>${money(x.due)}</b>${x.
+credit?`<small class="muted"> — مقدم ${money(x.credit)}</small>`:''}</td><td><button class="btn small primary" 
+onclick="customerPayment('${String(x.name).replace(/'/g,"\\'")}')">تسجيل تحصيل</button> <button class="btn small" 
+onclick="showCustomerStatement('${String(x.name).replace(/'/g,"\\'")}')">كشف</button> <button class="btn small red" 
+onclick="deleteCustomerByName('${String(x.name).replace(/'/g,"\\'")}')">حذف</button></td></tr>`).join('')||'<tr><td 
+colspan="5" class="empty">لا توجد حسابات عملاء</td></tr>';}
+> index.html:1032:function showCustomerStatement(name){const events=[];db.sales.filter(x=>normSearch(x.customer)===norm
+Search(name)).forEach(x=>events.push({date:x.date,label:'فاتورة بيع '+x.id,debit:Number(x.total||0),credit:Number(x.pai
+d||0),ref:x.id}));(db.salesReturns||[]).filter(r=>normSearch(db.sales.find(s=>s.id===r.saleId)?.customer)===normSearch(
+name)).forEach(x=>events.push({date:x.date,label:'مرتجع بيع',debit:0,credit:Number(x.total||0),ref:x.id}));db.customerP
+ayments.filter(x=>normSearch(x.customer)===normSearch(name)).forEach(x=>events.push({date:x.date,label:'تحصيل',debit:0,
+credit:Number(x.amount||0),ref:x.id,exclude:true}));events.sort((a,b)=>String(a.date).localeCompare(String(b.date)));le
+t balance=0;const rows=events.filter(x=>!x.exclude);modal('كشف حساب العميل — '+name,`<div class="tablewrap"><table><the
+ad><tr><th>التاريخ</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr></thead><tbody>${rows.map(x=>{balan
+ce+=x.debit-x.credit;return `<tr><td>${String(x.date).slice(0,10)}</td><td>${x.label}</td><td>${money(x.debit)}</td><td
+>${money(x.credit)}</td><td>${money(balance)}</td></tr>`}).join('')||'<tr><td colspan="5">لا توجد 
+حركات</td></tr>'}</tbody></table></div><p>الرصيد الحالي: <b>${money(customerDueByName(name).due)}</b></p>`,`<button 
+class="btn" onclick="closeModal()">إغلاق</button><button class="btn primary" 
+onclick="window.print()">طباعة</button>`);}
+  index.html:1033:// Receipts use independently selectable shop identity fields.
+> index.html:1034:function printReceipt(s){const w=window.open('','_blank','width=420,height=650');if(!w){toast('اسمح 
+بفتح نافذة الطباعة');return}const st=db.settings||{},width=st.receiptWidth||'80mm',paper=width==='58mm'?'52mm':width===
+'80mm'?'72mm':width==='A5'?'140mm':'190mm',font=Number(st.receiptFont)||13;const head=[st.showShopName!=='no'&&st.shopN
+ame?`<h3>${escapeHtml(st.shopName)}</h3>`:'',st.showShopPhone==='yes'&&st.shopPhone?`<p>${escapeHtml(st.shopPhone)}</p>
+`:'',st.showShopAddress==='yes'&&st.shopAddress?`<p>${escapeHtml(st.shopAddress)}</p>`:''].join('');w.document.write(`<
+html dir="rtl"><meta charset="utf-8"><body 
+style="font-family:Tahoma;text-align:center;width:${paper};margin:auto;font-size:${font}px">${head}<b>فاتورة بيع 
+${escapeHtml(s.id)}</b><p>${new 
+Date(s.date).toLocaleString((db?.settings?.numberFormat==='latin')?'en-US':'ar-EG')}</p><hr>${s.items.map(x=>`<div 
+style="display:flex;justify-content:space-between;gap:8px"><span>${escapeHtml(x.name)} × 
+${x.qty}</span><span>${money(x.price*x.qty)}</span></div>`).join('')}<hr><h3>الإجمالي: 
+${money(s.total)}</h3>${st.receiptPayment!=='no'?`<p>طريقة الدفع: 
+${escapeHtml(s.pay)}</p>`:''}${st.receiptCustomer!=='no'?`<p>العميل: ${escapeHtml(s.customer||'')}</p>`:''}<p>شكرًا 
+لزيارتكم</p><script>window.onload=()=>window.print()<\/script>
+  index.html:1035:
+  index.html:1036:`);w.document.close();}
+  index.html:1037:// Settings wrapper: preserve all legacy print settings while saving shop profile fields.
+  index.html:1398: if(ch)persist()}finally{_syncing=false}}
+  index.html:1399:// Legacy maintenance invoices remain in history and use the ordinary sales-return workflow.
+> index.html:1400:function printWin(html){const w=window.open('','_blank','width=900,height=700');if(!w){toast('اسمح 
+بفتح نافذة الطباعة');return}w.document.write('<html dir="rtl"><meta 
+charset="utf-8"><style>body{font-family:Tahoma;padding:16px}table{width:100%;border-collapse:collapse}th,td{border:1px 
+solid #ccd;padding:6px;text-align:right;font-size:13px}h2{margin:0 0 
+6px}</style><body>'+html+'<script>window.onload=()=>window.print()<\/script>');w.document.close()}
+  index.html:1401:function showSaleDetails(id){const s=db.sales.find(x=>x.id===id);if(!s)return;
+> index.html:1402: modal('فاتورة بيع '+id,`<p>العميل: <b>${escapeHtml(s.customer||'—')}</b> — ${new 
+Date(s.date).toLocaleString((db?.settings?.numberFormat==='latin')?'en-US':'ar-EG')} — 
+${escapeHtml(s.pay||'')}${s.maintId?` — <span class="tag orange">من أمر صيانة ${s.maintId}</span>`:''}</p><div class="t
+ablewrap"><table><thead><tr><th>البند</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${(s.items|
+|[]).map(i=>`<tr><td>${escapeHtml(i.name)}</td><td>${i.qty}</td><td>${money(i.price)}</td><td>${money(i.qty*i.price)}</
+td></tr>`).join('')}</tbody></table></div><p>الإجمالي: <b>${money(s.total)}</b> — المدفوع: <b>${money(s.paid||0)}</b> 
+— المتبقي: <b>${money(Math.max(0,s.total-(s.paid||0)-(s.returned||0)))}</b></p>`,`<button class="btn" 
+onclick="closeModal()">إغلاق</button><button class="btn" 
+onclick="previewReceipt(db.sales.find(x=>x.id==='${id}'))">معاينة الفاتورة</button><button class="btn primary" 
+onclick="printReceipt(db.sales.find(x=>x.id==='${id}'))">طباعة الفاتورة</button>`)}
+  index.html:1403:function printPurchase(id){const p=db.purchases.find(x=>x.id===id);if(!p)return;const 
+sp=db.suppliers.find(x=>x.id===p.supplierId);const 
+subtotal=Number(p.subtotal||(p.items||[]).reduce((s,x)=>s+(Number(x.qty)||0)*(Number(x.cost)||0),0));const 
+discount=Number(p.discount||0);
+  index.html:1404: printWin(`<h2>${escapeHtml(db.settings.shopName||'')}</h2><b>فاتورة شراء ${id}</b><p>المورد: 
+${escapeHtml(sp?sp.name:'—')} — ${new Date(p.date).toLocaleDateString((db?.settings?.numberFormat==='latin')?'en-US':'a
+r-EG')}</p><table><tr><th>الصنف</th><th>الكمية</th><th>التكلفة</th><th>الإجمالي</th></tr>${(p.items||[]).map(x=>`<tr><t
+d>${escapeHtml(x.name)}</td><td>${x.qty}</td><td>${money(x.cost)}</td><td>${money(x.qty*x.cost)}</td></tr>`).join('')}<
+/table><h3>المجموع: ${money(subtotal)} ${discount>0?`— الخصم: ${money(discount)}`:''} — الصافي: ${money(p.total)} — 
+المدفوع: ${money(p.paid)} — المتبقي: ${money(p.total-p.paid-(p.returned||0))}</h3>`)}
+  index.html:1405:function addActs(tid,view,prn){const tb=$(tid);if(!tb)return;const hr=tb.closest('table').tHead.rows[
+0];if(!hr.dataset.act){hr.insertAdjacentHTML('beforeend','<th>إجراء</th>');hr.dataset.act=1}
+  index.html:1406: [...tb.rows].forEach(r=>{if(r.cells.length<3||r.querySelector('.actcell'))return;const 
+id=r.cells[0].textContent.trim();r.insertAdjacentHTML('beforeend',`<td class="actcell"><button class="btn small" 
+onclick="${view}('${id}')">عرض</button> <button class="btn small" onclick="${prn}('${id}')">طباعة</button></td>`)})}
+  index.html:1407:const _rsh=renderSalesHistory;renderSalesHistory=function(){_rsh();addActs('salesHistoryRows','showSa
+leDetails','printSaleById')};
+> index.html:1408:function printSaleById(id){printReceipt(db.sales.find(x=>x.id===id))}
+  index.html:1409:function printPage(){const p=document.querySelector('.page.active');if(!p)return;const c=p.cloneNode(
+true);c.querySelectorAll('button,input,select,.toolbar').forEach(e=>e.remove());printWin('<h2>'+escapeHtml(db.settings.
+shopName||'')+' — '+$('pageTitle').textContent+'</h2><p>'+new 
+Date().toLocaleString((db?.settings?.numberFormat==='latin')?'en-US':'ar-EG')+'</p>'+c.innerHTML)}
+  index.html:1410:function ensurePrintBtn(){if($('printPageBtn'))return;const t=$('pageTitle');if(!t)return;const 
+b=document.createElement('button');b.id='printPageBtn';b.className='btn';b.textContent='🖨 طباعة 
+الصفحة';b.style.marginInlineStart='12px';b.onclick=printPage;t.parentElement.appendChild(b)}
+  index.html:1411:const _go=go;go=function(p){_go(p);ensurePrintBtn()};
+  index.html:1742:    if(result.auditEntry){db.auditLog.push(result.auditEntry);if(db.auditLog.length>5000)db.auditLog=
+db.auditLog.slice(-5000);}
+  index.html:1743:    if(window.currentQuoteId){const 
+quote=(db.quotations||[]).find(x=>x.id===window.currentQuoteId);if(quote){quote.status='تم 
+التحويل';quote.convertedSaleId=sale.id;try{await 
+window.eaposNative.upsertRecord('quotations',quote);}catch(e){console.warn('Quote status update 
+failed:',e);}}window.currentQuoteId=null;}
+> index.html:1744:    printReceipt(sale);
+  index.html:1745:    clearCart();
+  index.html:1746:    $('saleCustomer').value='';
+  index.html:1747:    renderAll();
+  index.html:2027:<script>
+  index.html:2028:(function(){
+> index.html:2029:  // Phase 10: Windows printer discovery, native receipt printing and real Code 128 labels.
+> index.html:2030:  const nativePrint=async(html,printerName,pageSize,copies=1)=>{
+  index.html:2031:    if(!window.eaposNative?.printHtml)throw new Error('خدمة الطباعة في Electron غير متاحة');
+> index.html:2032:    const chosen=String(printerName||'').trim();
+  index.html:2033:    if(chosen){
+> index.html:2034:      const installed=await window.eaposNative.listPrinters();
+  index.html:2035:      if(!installed.some(p=>p.name===chosen))throw new Error('الطابعة المحددة غير موجودة أو غير 
+متصلة: '+chosen+' — حدّث قائمة الطابعات واختر طابعة متاحة');
+  index.html:2036:    }
+> index.html:2037:    return window.eaposNative.printHtml({html,printerName:chosen,pageSize,copies});
+  index.html:2038:  };
+> index.html:2039:  async function refreshPrinterLists(){
+  index.html:2040:    try{
+> index.html:2041:      const printers=await window.eaposNative.listPrinters();
+> index.html:2042:      for(const [inputId,listId] of 
+[['receiptPrinter','receiptPrinterOptions'],['barcodePrinter','barcodePrinterOptions']]){
+  index.html:2043:        const input=$(inputId);if(!input)continue;
+  index.html:2044:        const selected=String(input.value||'');
+  index.html:2045:        if(input.tagName==='SELECT'){
+> index.html:2046:          input.innerHTML='<option value="">اختيار طابعة Windows</option>'+printers.map(p=>`<option 
+value="${escapeHtml(p.name)}">${escapeHtml(p.displayName||p.name)}${p.isDefault?' — افتراضية':''}</option>`).join('');
+> index.html:2047:          
+if(selected&&!printers.some(p=>p.name===selected))input.insertAdjacentHTML('beforeend',`<option 
+value="${escapeHtml(selected)}">${escapeHtml(selected)} — غير متاحة</option>`);
+  index.html:2048:          input.value=selected;
+  index.html:2049:        }else{
+  index.html:2050:          let list=$(listId);if(!list){list=document.createElement('datalist');list.id=listId;documen
+t.body.appendChild(list);input.setAttribute('list',listId);}
+> index.html:2051:          list.innerHTML=printers.map(p=>`<option 
+value="${escapeHtml(p.name)}">${escapeHtml(p.displayName||p.name)}${p.isDefault?' — افتراضية':''}</option>`).join('');
+  index.html:2052:        }
+  index.html:2053:      }
+> index.html:2054:      return printers;
+> index.html:2055:    }catch(err){console.warn('Printer discovery unavailable:',err);return [];}
+  index.html:2056:  }
+  index.html:2057:  printWin=async function(html){
+  index.html:2058:    const is80 = (db.settings?.receiptWidth || '80mm') === '80mm';
+  index.html:2063:    const full=`<!doctype html><html lang="ar" dir="rtl"><meta 
+charset="utf-8"><style>${pageStyle}table{width:100%;border-collapse:collapse}th,td{border:1px solid 
+#ccd;padding:4px;text-align:right;font-size:12px;word-break:break-word}h2{margin:0 0 
+6px;text-align:center}</style><body>${html}`;
+  index.html:2064:    const pageSize = is80 ? { width: 72000, height: 0 } : (is58 ? { width: 48000, height: 0 } : 
+undefined);
+> index.html:2065:    try{await nativePrint(full,db.settings?.receiptPrinter||'',pageSize);toast('تم إرسال التقرير 
+للطباعة');}
+  index.html:2066:    catch(err){toast('تعذرت طباعة التقرير: '+err.message);}
+  index.html:2067:  };
+  index.html:2068:  showCustomerStatement=function(name){
+  index.html:2074:    modal('كشف حساب العميل — '+name,`<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>الب
+يان</th><th>مدين</th><th>دائن</th><th>الرصيد</th><th>المرجع</th></tr></thead><tbody>${rows||'<tr><td colspan="6">لا 
+توجد حركات</td></tr>'}</tbody></table></div><p>الرصيد الحالي: 
+<b>${money(customerDueByName(name).due)}</b></p>`,`<button class="btn" onclick="closeModal()">إغلاق</button><button 
+class="btn primary" onclick="printCustomerStatementNative('${String(name).replace(/'/g,"\\'")}')">طباعة</button>`);
+  index.html:2075:  };
+> index.html:2076:  window.printCustomerStatementNative=function(name){
+  index.html:2077:    const events=[];(db.sales||[]).filter(x=>normSearch(x.customer)===normSearch(name)).forEach(x=>ev
+ents.push({date:x.date,label:'فاتورة بيع '+x.id,debit:Number(x.total||0),credit:Number(x.paid||0),ref:x.id}));
+  index.html:2078:    (db.salesReturns||[]).filter(r=>normSearch(db.sales.find(s=>s.id===r.saleId)?.customer)===normSea
+rch(name)).forEach(x=>events.push({date:x.date,label:'مرتجع بيع',debit:0,credit:Number(x.total||0),ref:x.id}));events.s
+ort((a,b)=>String(a.date).localeCompare(String(b.date)));let balance=0;
+  index.html:2079:    const rows=events.map(x=>{balance+=x.debit-x.credit;return `<tr><td>${String(x.date||'').slice(0,
+10)}</td><td>${escapeHtml(x.label)}</td><td>${money(x.debit)}</td><td>${money(x.credit)}</td><td>${money(balance)}</td>
+</tr>`}).join('');
+  index.html:2114:    catch(err){toast('تعذر حفظ عدد الملصقات: '+err.message);}
+  index.html:2115:  };
+> index.html:2116:  window.printLabelNative=async function(id){
+  index.html:2117:    const item=db.items.find(x=>String(x.id)===String(id));if(!item)return toast('الصنف غير موجود');
+> index.html:2118:    try{const out=await 
+labelHtml(item),copies=Math.max(1,Math.min(100,Math.floor(Number(item.labelCopies)||1)));for(let 
+n=0;n<copies;n++)await 
+nativePrint(out.html,db.settings?.barcodePrinter||db.settings?.receiptPrinter||'',out.pageSize);toast(`تم إرسال 
+${copies} ملصق للطباعة`);}
+  index.html:2119:    catch(err){toast('تعذرت طباعة ملصق الباركود: '+err.message);}
+  index.html:2120:  };
+> index.html:2121:  window.printBarcodeDesignerPreview=async function(){
+  index.html:2122:    const item=db.items.find(x=>x.id===$('designerLabelItem')?.value)||db.items[0];if(!item)return 
+toast('أضف صنفًا أولًا');
+> index.html:2123:    try{const out=await window.__eaposLabelHtml(item);await 
+nativePrint(out.html,db.settings?.barcodePrinter||db.settings?.receiptPrinter||'',out.pageSize);toast('تم إرسال معاينة 
+الملصق للطباعة');}
+  index.html:2124:    catch(err){toast('تعذرت طباعة المعاينة: '+err.message);}
+  index.html:2125:  };
+  index.html:2126:  printLabel=function(id){
+  index.html:2129:    itemBarcodeSvg(item).then(svg=>{if($('nativeLabelSvg'))$('nativeLabelSvg').innerHTML=svg;}).catch
+(err=>toast(err.message));
+  index.html:2130:  };
+> index.html:2131:  window.refreshWindowsPrinters=refreshPrinterLists;
+  index.html:2132:  window.__eaposNativePrint=nativePrint;
+  index.html:2133:  window.__eaposLabelHtml=labelHtml;
+> index.html:2134:  refreshPrinterLists();
+  index.html:2135:})();
+  index.html:2136:
+  index.html:2137:
+  index.html:2217:      if($('storageInfo'))$('storageInfo').textContent=info?`ملف قاعدة البيانات: ${info.path} — 
+سلامة القاعدة: ${info.integrity} — إصدار المخطط: ${info.schemaVersion}`:'قاعدة بيانات SQLite المحلية جاهزة';
+  index.html:2218:      const st=db.settings||{};
+> index.html:2219:      for(const [id,key] of Object.entries({shopNameData:'shopName',shopPhone:'shopPhone',shopAddress
+:'shopAddress',showShopName:'showShopName',showShopPhone:'showShopPhone',showShopAddress:'showShopAddress',appLanguage:
+'appLanguage',numberFormat:'numberFormat',receiptWidth:'receiptWidth',labelSize:'labelSize',receiptPrinter:'receiptPrin
+ter',barcodePrinter:'barcodePrinter',labelPrice:'labelPrice',labelShop:'labelShop',labelCode:'labelCode',labelName:'lab
+elName',customPaperWidth:'customPaperWidth',customPaperHeight:'customPaperHeight',receiptPhone:'receiptPhone',receiptCu
+stomer:'receiptCustomer',receiptPayment:'receiptPayment',receiptFooter:'receiptFooter',receiptCopies:'receiptCopies',re
+ceiptOrientation:'receiptOrientation',openingCash:'openingCash'})){
+  index.html:2220:        const el=$(id);if(el&&st[key]!==undefined)el.value=st[key];
+  index.html:2221:      }
+  index.html:2222:      renderAll();window.applyUserPermissions?.();window.applyAppLanguage?.();
+  index.html:2230:  saveSettings=async function(){
+  index.html:2231:    const current={...(db.settings||{})};
+> index.html:2232:    db.settings={...current,shopName:String($('shopNameData')?.value??$('shopName')?.value??'').trim(
+),shopPhone:String($('shopPhone')?.value||'').trim(),shopAddress:String($('shopAddress')?.value||'').trim(),showShopNam
+e:$('showShopName')?.value||'yes',showShopPhone:$('showShopPhone')?.value||'yes',showShopAddress:$('showShopAddress')?.
+value||'yes',appLanguage:$('appLanguage')?.value==='en'?'en':'ar',numberFormat:$('numberFormat')?.value==='latin'?'lati
+n':'arabic',receiptWidth:$('receiptWidth')?.value||'80mm',labelSize:$('labelSize')?.value||'50×30 mm',receiptPrinter:$(
+'receiptPrinter')?.value||'',barcodePrinter:$('barcodePrinter')?.value||'',labelPrice:$('labelPrice')?.value||'yes',lab
+elShop:$('labelShop')?.value||'yes',labelCode:$('labelCode')?.value||'yes',labelName:$('labelName')?.value||'yes',custo
+mPaperWidth:$('customPaperWidth')?.value||'',customPaperHeight:$('customPaperHeight')?.value||'',receiptPhone:$('receip
+tPhone')?.value||'no',receiptCustomer:$('receiptCustomer')?.value||'yes',receiptPayment:$('receiptPayment')?.value||'ye
+s',receiptFooter:$('receiptFooter')?.value||'شكرًا لزيارتكم',receiptCopies:Math.max(1,Math.min(20,Number($('receiptCopi
+es')?.value)||1)),receiptOrientation:$('receiptOrientation')?.value||'portrait',openingCash:Number($('openingCash')?.va
+lue)||0,customerCreditDays:Math.max(1,Number($('customerCreditDays')?.value)||15),supplierCreditDays:Math.max(1,Number(
+$('supplierCreditDays')?.value)||30)};
+  index.html:2233:    try{if(window.eaposNative?.saveSettings)await window.eaposNative.saveSettings(db.settings);else 
+await persist();window.applyAppLanguage?.();toast(db.settings.appLanguage==='en'?'Settings saved successfully':'تم حفظ 
+الإعدادات بنجاح');}
+  index.html:2234:    catch(err){toast('تعذر حفظ الإعدادات: '+err.message);}
+  index.html:2235:  };
+  index.html:2236:  const EN_TEXT={
+  index.html:2237:    'الرئيسية':'Home','المبيعات':'Sales','المشتريات':'Purchases','الأصناف':'Items','الموردون':'Suppli
+ers','العملاء':'Customers','الصيانة':'Maintenance','المصروفات':'Expenses','التقارير':'Reports','المخزون 
+والجرد':'Inventory & Stocktake','تصميم الطباعة والإعدادات':'Printing & Settings',
+> index.html:2238:    'تصميم الطباعة — الفواتير والباركود':'Printing Design — Receipts & Barcodes','طباعة 
+الملصقات':'Label Printing','عدد الملصقات':'Number of Labels','معاينة الملصق':'Preview Label','نتائج البحث — اختر الصنف 
+المطلوب':'Search Results — Select an Item','الصنف المختار':'Selected Item','طابعة الملصقات':'Label Printer','تحديث 
+الطابعات':'Refresh Printers','طريقة الاستخدام':'How to Use','بيانات المحل على الفاتورة':'Business Details on 
+Receipt','اسم المحل':'Business Name','رقم تليفون المحل':'Business Phone','عنوان المحل':'Business Address','إظهار اسم 
+المحل':'Show Business Name','إظهار رقم التليفون':'Show Phone','إظهار عنوان المحل':'Show Address','لغة 
+البرنامج':'Application Language','العربية':'Arabic','نعم':'Yes','لا':'No','شكل الأرقام':'Number Format','الأرقام 
+العربية ٠١٢٣٤٥٦٧٨٩':'Arabic-Indic Digits','الأرقام الإنجليزية 0123456789':'Latin Digits','اسم المحل على الفاتورة 
+والباركود':'Business Name on Receipt & Label','عرض الفاتورة':'Receipt Width','مقاس ملصق الباركود':'Barcode Label 
+Size','طابعة الفواتير (اسمها في Windows)':'Receipt Printer (Windows Name)','طابعة الباركود (اسمها في 
+Windows)':'Barcode Printer (Windows Name)','تحديث قائمة الطابعات':'Refresh Printers','إظهار السعر في ملصق 
+الباركود':'Show Price on Label','إظهار كود الصنف':'Show Item Code','إظهار اسم الصنف':'Show Item Name','عرض ورقة مخصص 
+(مم)':'Custom Paper Width (mm)','ارتفاع ملصق مخصص (مم)':'Custom Label Height (mm)','إظهار الهاتف في الفاتورة':'Show 
+Phone on Receipt','إظهار اسم العميل':'Show Customer','إظهار طريقة الدفع':'Show Payment Method','رسالة أسفل 
+الفاتورة':'Receipt Footer','اتجاه ورق A4/A5':'A4/A5 Orientation','طولي':'Portrait','عرضي':'Landscape','عدد نسخ 
+الفاتورة':'Receipt Copies','الرصيد الافتتاحي للخزنة':'Opening Cash Balance','حفظ الإعدادات':'Save Settings','مصمم 
+الباركود':'Barcode Designer','مصمم الفواتير':'Invoice Designer','تنزيل نسخة احتياطية':'Download Backup','استعادة نسخة 
+تلقائية':'Restore Automatic Backup','استعادة ملف JSON':'Restore JSON File','النسخ الاحتياطي الخارجي':'External 
+Backups','اختيار مكان حفظ النسخ':'Choose Backup Folder','إنشاء نسخة احتياطية الآن':'Create Backup Now','تحديث 
+القائمة':'Refresh List','حالة قاعدة البيانات المحلية':'Local Database Status','إدارة أصناف المخزن':'Inventory 
+Items','إدارة الخزنة':'Cashbox Management','رصيد الخزنة الحالي':'Current Cash Balance','إجمالي المقبوضات':'Total Cash 
+In','إجمالي المدفوعات':'Total Cash Out','حركات الخزنة':'Cash Movements','المصروفات':'Expenses','مرتجع بيع':'Sales 
+Return','مرتجع شراء':'Purchase Return','فاتورة شراء جديدة':'New Purchase Invoice','سجل فواتير الشراء':'Purchase 
+History','إضافة صنف':'Add Item','إضافة صنف جديد':'Add New Item','تعديل صنف':'Edit Item','حفظ الصنف':'Save Item','اسم 
+الصنف':'Item Name','كود الصنف':'Item Code','باركود الصنف':'Item Barcode','سعر الشراء':'Purchase Price','سعر 
+البيع':'Selling Price','الكمية':'Quantity','حد التنبيه':'Low Stock Alert','عدد ملصقات الباركود':'Barcode Label 
+Copies','القسم الرئيسي':'Main Category','القسم 
+الفرعي':'Subcategory','تعديل':'Edit','حذف':'Delete','باركود':'Barcode','بحث بالاسم أو الكود أو الباركود':'Search by 
+name, code or barcode','لا توجد أصناف — اضغط إضافة صنف':'No items. Click Add Item','الرصيد الحالي':'Current 
+Balance','تسوية وجرد الكميات الفعلية':'Stock Adjustment & Count','سجل الجرد':'Stocktake 
+History','الموردون':'Suppliers','العملاء':'Customers','الشغل الخارجي':'External 
+Technicians','الرئيسية':'Home','المبيعات':'Sales','الأصناف':'Items','المخزون والجرد':'Inventory & 
+Stocktake','الإعدادات':'Settings','إلغاء':'Cancel','إغلاق':'Close','طباعة الملصق':'Print Label','إعدادات 
+الطباعة':'Print Settings'
+  index.html:2239:  };
+  index.html:2240:  window.applyAppLanguage=function(){
+  index.html:2241:    const en=db?.settings?.appLanguage==='en';document.documentElement.lang=en?'en':'ar';document.doc
+umentElement.dir=en?'ltr':'rtl';
+  index.html:2381:  go=function(page){originalGo(page);window.applyAppLanguage?.();if(page==='settings'){
+  index.html:2382:    if($('numberFormat'))$('numberFormat').value=db.settings?.numberFormat||'arabic';
+> index.html:2383:    Promise.resolve(window.refreshWindowsPrinters?.()).then(()=>{
+> index.html:2384:      for(const [id,key] of 
+[['receiptPrinter','receiptPrinter'],['barcodePrinter','barcodePrinter']]){
+  index.html:2385:        const select=$(id),saved=String(db.settings?.[key]||'');if(!select)return;
+  index.html:2386:        if(saved&&!Array.from(select.options).some(o=>o.value===saved)){const 
+option=document.createElement('option');option.value=saved;option.textContent=saved+' — غير 
+متاحة';select.appendChild(option);}
+  index.html:2387:        select.value=saved;
+  index.html:2437:      <div class="field full"><label>نتائج البحث — اختر الصنف المطلوب</label><div 
+id="labelSearchResults" class="toolbar"><span class="muted">ابدأ بكتابة اسم الصنف أو الباركود أو ID</span></div></div>
+  index.html:2438:      <div class="field span2"><label>الصنف المختار</label><div id="labelSelectedItem" 
+class="stat"><div class="label">لم يتم اختيار صنف</div><div class="num">—</div></div></div>
+> index.html:2439:      <div class="field span2"><label>طابعة الملصقات</label><select id="labelPrinterSelect" 
+onfocus="refreshLabelPrinters()" onclick="refreshLabelPrinters()"><option value="">اختيار طابعة 
+Windows</option></select><button class="btn" style="margin-top:8px" type="button" 
+onclick="refreshLabelPrinters()">تحديث الطابعات</button></div>
+  index.html:2440:    </div>
+  index.html:2441:    <div class="actions" style="margin-top:16px"><button class="btn primary" id="labelPreviewBtn" 
+type="button" onclick="previewSelectedLabel()" disabled>معاينة الملصق</button></div>
+  index.html:2442:  </div><div class="panel"><h3>طريقة الاستخدام</h3><p class="muted">ابحث عن الصنف، حدده، اكتب عدد 
+النسخ، واختر طابعة الملصقات. اضغط «معاينة الملصق» لمراجعة الشكل، وبعدها اضغط «طباعة» من شاشة المعاينة.</p></div>`;
+  index.html:2454:    selectedLabelItemId=String(item.id);$('labelSelectedItem').innerHTML=`<div class="label">الصنف 
+المختار</div><div class="num">${escapeHtml(item.name)}</div><div class="hint">الكود: ${escapeHtml(item.code||'—')} | 
+الباركود: ${escapeHtml(item.barcode||'—')} | ID: ${escapeHtml(item.id)}</div>`;$('labelPreviewBtn').disabled=false;
+  index.html:2455:  };
+> index.html:2456:  window.refreshLabelPrinters=async function(){
+> index.html:2457:    const select=$('labelPrinterSelect');if(!select)return;
+> index.html:2458:    const prior=select.value||db.settings?.barcodePrinter||'';
+> index.html:2459:    try{const printers=await window.eaposNative.listPrinters();select.innerHTML='<option 
+value="">اختيار طابعة Windows (افتراضي)</option>'+printers.map(x=>`<option 
+value="${escapeHtml(x.name)}">${escapeHtml(x.displayName||x.name)}${x.isDefault?' — افتراضية':''}</option>`).join('');
+> index.html:2460:      if(prior&&printers.some(x=>x.name===prior))select.value=prior;else if(db.settings?.barcodePrint
+er&&printers.some(x=>x.name===db.settings.barcodePrinter))select.value=db.settings.barcodePrinter;
+> index.html:2461:      return printers;
+  index.html:2462:    }catch(e){select.innerHTML='<option value="">تعذر قراءة طابعات Windows</option>';toast('تعذر 
+تحديث الطابعات: '+e.message);return [];}
+  index.html:2463:  };
+  index.html:2464:  window.previewSelectedLabel=async function(){
+  index.html:2467:    try{
+  index.html:2468:      const out=await window.__eaposLabelHtml(item);
+> index.html:2469:      modal('معاينة الملصق — '+escapeHtml(item.name),`<div style="text-align:center"><p 
+class="muted">معاينة ملصق واحد — إجمالي النسخ عند الطباعة: <b>${copies}</b></p><iframe title="معاينة الملصق" 
+style="width:100%;height:260px;border:1px solid #cbd5e1;background:white" srcdoc="${escapeHtml(out.html)}"></iframe><p 
+class="muted">الطابعة: ${escapeHtml($('labelPrinterSelect').selectedOptions[0]?.textContent||'الطابعة 
+الافتراضية')}</p></div>`,`<button class="btn" onclick="closeModal()">رجوع</button><button class="btn primary" 
+onclick="confirmPrintSelectedLabel('${String(item.id).replace(/'/g,"\\'")}',${copies})">طباعة ${copies} 
+ملصق</button>`);
+  index.html:2470:    }catch(err){toast('تعذرت معاينة الملصق: '+err.message);}
+  index.html:2471:  };
+  index.html:2472:  window.confirmPrintSelectedLabel=async function(id,copies){
+  index.html:2473:    const item=(db.items||[]).find(x=>String(x.id)===String(id));if(!item)return toast('الصنف غير 
+موجود');
+> index.html:2474:    const 
+count=Math.max(1,Math.min(100,Math.floor(Number(copies)||1))),printer=$('labelPrinterSelect')?.value||'';
+> index.html:2475:    try{const out=await window.__eaposLabelHtml(item);await 
+window.__eaposNativePrint(out.html,printer,out.pageSize,count);closeModal();toast(`تم إرسال ${count} ملصق إلى 
+الطابعة`);}
+  index.html:2476:    catch(err){toast('تعذرت طباعة الملصقات: '+err.message);}
+  index.html:2477:  };
+> index.html:2478:  const previousGo=go;go=function(target){previousGo(target);if(target==='labels'){if($('pageTitle'))
+$('pageTitle').textContent='طباعة الملصقات';refreshLabelPrinters();$('labelSearch')?.focus();}};
+  index.html:2479:  // Save settings, then read them back from SQLite before reporting success.
+  index.html:2480:  saveSettings=async function(){
+  index.html:2481:    const current={...(db.settings||{})};
+> index.html:2482:    const next={...current,shopName:String($('shopNameData')?.value??'').trim(),shopPhone:String($('s
+hopPhone')?.value||'').trim(),shopAddress:String($('shopAddress')?.value||'').trim(),showShopName:$('showShopName')?.va
+lue||'yes',showShopPhone:$('showShopPhone')?.value||'yes',showShopAddress:$('showShopAddress')?.value||'yes',appLanguag
+e:$('appLanguage')?.value==='en'?'en':'ar',numberFormat:$('numberFormat')?.value==='latin'?'latin':'arabic',receiptWidt
+h:$('receiptWidth')?.value||'80mm',labelSize:$('labelSize')?.value||'50×30 mm',receiptPrinter:$('receiptPrinter')?.valu
+e||'',barcodePrinter:$('barcodePrinter')?.value||'',labelPrice:$('labelPrice')?.value||'yes',labelShop:$('labelShop')?.
+value||'yes',labelCode:$('labelCode')?.value||'yes',labelName:$('labelName')?.value||'yes',customPaperWidth:$('customPa
+perWidth')?.value||'',customPaperHeight:$('customPaperHeight')?.value||'',receiptPhone:$('receiptPhone')?.value||'no',r
+eceiptCustomer:$('receiptCustomer')?.value||'yes',receiptPayment:$('receiptPayment')?.value||'yes',receiptFooter:$('rec
+eiptFooter')?.value||'شكرًا لزيارتكم',receiptCopies:Math.max(1,Math.min(20,Number($('receiptCopies')?.value)||1)),recei
+ptOrientation:$('receiptOrientation')?.value||'portrait',openingCash:Number($('openingCash')?.value)||0,customerCreditD
+ays:Math.max(1,Number($('customerCreditDays')?.value)||15),supplierCreditDays:Math.max(1,Number($('supplierCreditDays')
+?.value)||30)};
+  index.html:2483:    try{
+  index.html:2484:      const saved=await window.eaposNative.saveSettings(next);const reloaded=await 
+window.eaposNative.loadState();
+  index.html:2485:      
+if(!reloaded?.settings||JSON.stringify(reloaded.settings)!==JSON.stringify(saved?.settings||next))throw new Error('تم 
+إرسال الإعدادات للحفظ لكن فشل التحقق من قراءتها من قاعدة البيانات');
+  index.html:2487:    }catch(err){toast('تعذر تأكيد حفظ الإعدادات: '+err.message);}
+  index.html:2488:  };
+> index.html:2489:  // v1.4.16 (since v1.4.15): receipts are rendered by src/receipt-render.js and printed by 
+print-designer.js (window.printReceipt).
+  index.html:2490:  const previousPrintLabel=printLabel;printLabel=function(id){go('labels');selectLabelItem(id);};
+> index.html:2491:  // Refresh the list each time the user enters the screen and on printer picker focus/click.
+> index.html:2492:  $('labelPrinterSelect').addEventListener('change',()=>{});
+  index.html:2493:})();
+  index.html:2494:</script>
+  index.html:2495:
+  index.html:2507:  // --- 1. Label Templates and Quick Print from Item Card ---
+  index.html:2508:  const LABEL_TEMPLATES = [
+> index.html:2509:    { id: '38×25 mm', name: '38×25 مم (شائع طابعات Xprinter الحرارية)', w: 38, h: 25 },
+  index.html:2510:    { id: '50×30 mm', name: '50×30 مم (قياسي)', w: 50, h: 30 },
+  index.html:2511:    { id: '40×25 mm', name: '40×25 مم', w: 40, h: 25 },
+  index.html:2512:    { id: '40×30 mm', name: '40×30 مم', w: 40, h: 30 },
+  index.html:2594:          <div class="field full">
+  index.html:2595:            <label>طابعة الملصقات المختارة</label>
+> index.html:2596:            <select id="quickLabelPrinter"><option value="">طابعة Windows 
+الافتراضية</option></select>
+  index.html:2597:          </div>
+  index.html:2598:        </div>
+  index.html:2599:        <div style="text-align:center;margin-top:10px">
+  index.html:2607:      <button class="btn" onclick="openItem(db.items.find(x=>x.id==='${item.id}'))">رجوع لتعديل 
+الصنف</button>
+  index.html:2608:      <button class="btn" onclick="go('labels');selectLabelItem('${item.id}');closeModal();">الشاشة 
+المتقدمة للملصقات</button>
+> index.html:2609:      <button class="btn primary" id="btnQuickPrintSubmit" 
+onclick="submitQuickItemLabelPrint('${item.id}')">🖨️ طباعة الملصق الآن</button>
+  index.html:2610:    `);
+  index.html:2611:
+> index.html:2612:    // Populate printers
+  index.html:2613:    try {
+> index.html:2614:      const printers = await window.eaposNative?.listPrinters?.() || [];
+> index.html:2615:      const sel = $('quickLabelPrinter');
+  index.html:2616:      if (sel) {
+> index.html:2617:        sel.innerHTML = '<option value="">طابعة Windows الافتراضية</option>' + printers.map(p => 
+`<option value="${escapeHtml(p.name)}" ${p.name === (db.settings?.barcodePrinter || '') ? 'selected' : 
+''}>${escapeHtml(p.name)}${p.isDefault ? ' (الافتراضية)' : ''}</option>`).join('');
+  index.html:2618:      }
+> index.html:2619:    } catch (e) { console.warn('Printers load error:', e); }
+  index.html:2620:
+  index.html:2621:    updateQuickLabelPreview(item.id);
+  index.html:2622:  };
+  index.html:2638:    const template = $('quickLabelTemplate')?.value || db.settings?.labelSize || '38×25 mm';
+  index.html:2639:    const copies = Math.max(1, Math.min(100, Math.floor(Number($('quickLabelCopies')?.value) || 1)));
+> index.html:2640:    const printer = $('quickLabelPrinter')?.value || db.settings?.barcodePrinter || '';
+  index.html:2641:    try {
+  index.html:2642:      const out = await window.__eaposLabelHtml(item, template);
+> index.html:2643:      await window.__eaposNativePrint(out.html, printer, out.pageSize, copies);
+  index.html:2644:      closeModal();
+  index.html:2645:      toast(`تم إرسال ${copies} ملصق إلى الطابعة بنجاح`);
+  index.html:2646:    } catch (err) {
+  index.html:2670:  };
+  index.html:2671:
+> index.html:2672:  window.printLowStockReportDirect = function() {
+  index.html:2673:    const act = (db.items || []).filter(x => !x.archived);
+  index.html:2674:    const low = act.filter(x => Number.isFinite(Number(x.min)) ? Number(x.qty) <= Number(x.min) : 
+Number(x.qty) <= 0);
+  index.html:2675:    if (!low.length) return toast('لا توجد أصناف ناقصة حالياً!');
+  index.html:2737:
+  index.html:2738:    if (window.eaposSilentThermalPrint) {
+> index.html:2739:      window.eaposSilentThermalPrint(receiptHtml, 'تقرير نواقص المخزن');
+  index.html:2740:    } else {
+  index.html:2741:      const w = window.open('', '_blank', 'width=450,height=700');
+  index.html:2742:      if (w) {
+  index.html:2743:        w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta 
+charset="utf-8"><title>تقرير نواقص المخزن</title><style>@page{size:80mm auto;margin:0}body{font-family:\'Segoe 
+UI\',Tahoma,Arial,sans-serif;width:72mm;max-width:72mm;margin:0 auto;padding:3mm 
+2mm;font-size:11px;direction:rtl}table{width:100%;border-collapse:collapse}th,td{border:1px solid 
+#333;padding:3px}</style></head><body>' + receiptHtml + '');
+  index.html:2744:        w.document.close();
+> index.html:2745:        setTimeout(() => { try { w.focus(); w.print(); } catch {} }, 250);
+  index.html:2746:      }
+  index.html:2747:    }
+  index.html:2748:  };
+  index.html:2749:
+> index.html:2750:  window.printLowStockReport = function() {
+  index.html:2751:    const act = (db.items || []).filter(x => !x.archived);
+  index.html:2752:    const low = act.filter(x => Number.isFinite(Number(x.min)) ? Number(x.qty) <= Number(x.min) : 
+Number(x.qty) <= 0);
+  index.html:2753:    if (!low.length) return toast('لا توجد أصناف ناقصة حالياً!');
+  main.cjs:295:    return reopened;
+  main.cjs:296:  });
+> main.cjs:297:  handle('eapos:printers-list', async () => {
+  main.cjs:298:    const owner=BrowserWindow.getAllWindows().find(w=>!w.isDestroyed());
+  main.cjs:299:    if(!owner) return [];
+> main.cjs:300:    const printers=await owner.webContents.getPrintersAsync();
+> main.cjs:301:    return printers.map(p=>({name:p.name,displayName:p.displayName,description:p.description||'',isDefau
+lt:!!p.isDefault,status:p.status}));
+  main.cjs:302:  });
+  main.cjs:303:  handle('eapos:barcode-svg', value => {
+  main.cjs:304:    const text=String(value||'').trim();
+  preload.cjs:60:  updateAdminCredentials: invoke('eapos:auth-update-credentials'),
+  preload.cjs:61:  logout: invoke('eapos:logout'),
+> preload.cjs:62:  listPrinters: invoke('eapos:printers-list'),
+  preload.cjs:63:  generateBarcodeSvg: invoke('eapos:barcode-svg'),
+  preload.cjs:64:  printHtml: invoke('eapos:print-html'),
+  preload.cjs:65:  refocus: invoke('eapos:refocus')
+
+

@@ -1,0 +1,97 @@
+{
+  "name": "eapos-windows",
+  "version": "1.4.36",
+  "description": "EaPOS Windows POS application using Electron and SQLite",
+  "main": "main.cjs",
+  "author": "EaPOS",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "rebuild:native": "electron-rebuild -f -w better-sqlite3 -v 39.8.10 -a x64",
+    "license:generate": "node tools/license-generator.cjs",
+    "test:db": "node tests/run_db_tests.cjs",
+    "test:license-generator": "node tests/license_generator_tests.cjs",
+    "test:reset-safety": "node tests/reset_coordinator_tests.cjs",
+    "dist:win": "npm run dist:protected",
+    "test:ui": "python tests/ui_smoke.py && python tests/ui_departments.py && python tests/ui_units.py && python tests/ui_business_setup.py && python tests/ui_held_sales.py",
+    "test:business": "node tests/business_setup.test.cjs",
+    "test:negative-stock": "node tests/test_negative_stock.cjs",
+    "test:unknown-cost": "node tests/test_unknown_cost.cjs",
+    "test:held-sales": "node tests/test_held_sales.cjs",
+    "test:opening-balances": "node tests/test_opening_balances.cjs",
+    "test:license": "node tests/license_tests.cjs && node tests/license_generator_tests.cjs && node tests/license_tool_tests.cjs && node tests/integrity_tests.cjs",
+    "test:all": "npm run test:db && npm run test:negative-stock && npm run test:unknown-cost && npm run test:held-sales && npm run test:opening-balances && npm run test:reset-safety && npm run test:license && npm run test:business && npm run test:ui && npm run test:protected",
+    "bench:sales": "node tests/bench_sales.cjs",
+    "dist:protected": "node scripts/build-protected.cjs",
+    "license:tool": "node tools/license-tool.cjs",
+    "test:protected": "node tests/protected_build_tests.cjs"
+  },
+  "dependencies": {
+    "better-sqlite3": "12.11.1",
+    "bwip-js": "4.5.1"
+  },
+  "devDependencies": {
+    "@electron/rebuild": "^3.7.2",
+    "electron": "^39.8.10",
+    "electron-builder": "26.18.0",
+    "javascript-obfuscator": "4.1.1"
+  },
+  "build": {
+    "appId": "com.eapos.pos",
+    "productName": "EaPOS",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "index.html",
+      "recovery.html",
+      "main.cjs",
+      "preload.cjs",
+      "eapos-pro-update.js",
+      "print-designer.js",
+      "src/**/*",
+      "package.json",
+      "!tests/**",
+      "!**/*.bak",
+      "!**/*.bak.*",
+      "!**/*.log"
+    ],
+    "extraFiles": [
+      {
+        "from": "EaPOS_Recovery.bat",
+        "to": "EaPOS_Recovery.bat"
+      },
+      {
+        "from": "RECOVERY_INSTRUCTIONS.txt",
+        "to": "RECOVERY_INSTRUCTIONS.txt"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "EaPOS_Setup_${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": false
+    },
+    "asarUnpack": [
+      "**/*.node"
+    ]
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "allowScripts": {
+    "better-sqlite3@12.11.1": true,
+    "electron@39.8.10": true,
+    "electron-winstaller@5.4.0": true
+  }
+}
