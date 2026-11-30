@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, Menu, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, screen, shell } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const fsSync = require('node:fs');
@@ -199,7 +199,7 @@ function isChannelAllowed(channel, args) {
   if(channel==='eapos:record-upsert' && args[0]==='users' && args[1]?.role==='admin' && args[1]?.id!==authenticatedUser?.id) return false;
   const user=authenticatedUser||{}; if(user.role==='admin') return true;
   const p=user.permissions||{};
-  if(channel==='eapos:save-state'||channel==='eapos:import-state'||channel==='eapos:save-settings'||channel==='eapos:auth-update-credentials'||channel==='eapos:choose-backup-directory'||channel.startsWith('eapos:backup')||channel==='eapos:restore-backup'||channel==='eapos:restore-external-backup') return false;
+  if(channel==='eapos:save-state'||channel==='eapos:import-state'||channel==='eapos:save-settings'||channel==='eapos:auth-update-credentials'||channel==='eapos:choose-backup-directory'||channel==='eapos:open-backup-directory'||channel.startsWith('eapos:backup')||channel==='eapos:restore-backup'||channel==='eapos:restore-external-backup') return false;
   if(channel.startsWith('eapos:sale-return')||channel==='eapos:sale-void') return !!p.canReturn;
   if(channel==='eapos:sale-create' && Number(args[0]?.discount||0)>0 && !p.canDiscount) return false;
   if(channel==='eapos:sale-update' && Number(args[0]?.discount||0)>0 && !p.canDiscount) return false;
@@ -306,6 +306,13 @@ function registerIpc() {
   handle('eapos:backup-state', async () => {
     const directory = await getBackupDirectory();
     return { available: !!directory, directory, backups: directory ? await externalBackups.listBackups(directory) : [] };
+  });
+  handle('eapos:open-backup-directory', async () => {
+    const directory = await getBackupDirectory();
+    if (!directory) throw new Error('مجلد النسخ الاحتياطي غير مضبوط');
+    const error = await shell.openPath(directory);
+    if (error) throw new Error('تعذر فتح مجلد النسخ الاحتياطي: ' + error);
+    return { opened: true, directory };
   });
   handle('eapos:choose-backup-directory', async () => {
     const result = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow() || undefined, {
