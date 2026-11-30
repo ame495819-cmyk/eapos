@@ -209,7 +209,7 @@ function isChannelAllowed(channel, args) {
   if(channel.startsWith('eapos:expense-')||channel==='eapos:cash-movement-create'||channel==='eapos:card-transaction-create') return !!p.canManageExpenses;
   if(channel==='eapos:stock-adjust'||channel==='eapos:stocktake-create'||channel==='eapos:category-delete') return !!p.canManageItems;
   if(channel==='eapos:item-remove') return !!p.canManageItems;
-  if(channel==='eapos:customer-payment-create') return !!p.canSell;
+  if(channel==='eapos:customer-payment-create'||channel==='eapos:open-whatsapp') return !!p.canSell;
   if(channel==='eapos:record-upsert') {
     const key=args[0];
     if(key==='quotations') return !!p.canSell;
@@ -313,6 +313,15 @@ function registerIpc() {
     const error = await shell.openPath(directory);
     if (error) throw new Error('تعذر فتح مجلد النسخ الاحتياطي: ' + error);
     return { opened: true, directory };
+  });
+  handle('eapos:open-whatsapp', async (phone, message) => {
+    const raw=String(phone||'').trim();
+    let digits=raw.replace(/[\\s()+.-]/g,'');
+    if(!/^\\d{8,15}$/.test(digits)) throw new Error('رقم الهاتف غير صحيح');
+    if(digits.startsWith('0')) digits='20'+digits.slice(1);
+    const url='https://wa.me/'+digits+'?text='+encodeURIComponent(String(message||'').slice(0,1000));
+    await shell.openExternal(url);
+    return { opened:true };
   });
   handle('eapos:choose-backup-directory', async () => {
     const result = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow() || undefined, {
