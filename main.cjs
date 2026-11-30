@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, Menu, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, screen, shell } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const fsSync = require('node:fs');
@@ -306,6 +306,13 @@ function registerIpc() {
   handle('eapos:backup-state', async () => {
     const directory = await getBackupDirectory();
     return { available: !!directory, directory, backups: directory ? await externalBackups.listBackups(directory) : [] };
+  });
+  handle('eapos:open-backup-directory', async () => {
+    const directory = await getBackupDirectory();
+    if (!directory) throw new Error('مجلد النسخ الاحتياطي غير مضبوط');
+    const error = await shell.openPath(directory);
+    if (error) throw new Error('تعذر فتح مجلد النسخ الاحتياطي: ' + error);
+    return { opened: true, directory };
   });
   handle('eapos:choose-backup-directory', async () => {
     const result = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow() || undefined, {
