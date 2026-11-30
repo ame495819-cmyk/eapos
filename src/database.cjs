@@ -1931,6 +1931,19 @@ function openDatabase(filename, backupLimit = 2) {
     const state=loadState(); if(!state) throw new Error('قاعدة البيانات غير مهيأة');
     state[key] ||= []; const index=state[key].findIndex(x=>String(x.id)===String(record.id));
     const previous=index>=0?state[key][index]:null;
+    if (key === 'customers' && previous && String(previous.name||'').trim() !== String(record.name||'').trim()) {
+      const oldName=String(previous.name||'').trim();
+      const linkedSales=sql.prepare("SELECT payload FROM sales WHERE json_extract(payload, '$.customer') = ?").all(oldName).map(x=>JSON.parse(x.payload));
+      const due=linkedSales.reduce((sum,sale)=>{const net=Math.max(0,Number(sale.total||0)-Number(sale.returned||0));return sum+Math.max(0,net-Math.min(net,Math.max(0,Number(sale.paid||0))));},0)+Math.max(0,Number(previous.openingBalance||0)-Number(previous.openingPaid||0));
+      if(due>0.009)throw new Error('لا يمكن تغيير اسم عميل عليه مديونية؛ صفّر الحساب أولاً حتى لا تنفصل الفواتير عن العميل');
+      const hasHistory=linkedSales.length>0||
+        sql.prepare("SELECT 1 FROM customer_payments WHERE json_extract(payload, '$.customer') = ? LIMIT 1").get(oldName)||
+        sql.prepare("SELECT 1 FROM customer_credits WHERE json_extract(payload, '$.customer') = ? LIMIT 1").get(oldName)||
+        sql.prepare("SELECT 1 FROM maintenance WHERE json_extract(payload, '$.customer') = ? LIMIT 1").get(oldName)||
+        sql.prepare("SELECT 1 FROM quotations WHERE json_extract(payload, '$.customer') = ? LIMIT 1").get(oldName)||
+        Number(previous.openingBalance||0)!==0;
+      if(hasHistory)throw new Error('لا يمكن تغيير اسم عميل مرتبط بسجلات سابقة؛ احتفظ بالاسم الأصلي أو أرشف العميل وأنشئ عميلًا جديدًا');
+    }
     if (key === 'customers' || key === 'suppliers') {
       const ob = Number(record.openingBalance || 0);
       if (!Number.isFinite(ob) || ob < 0) throw new Error('الرصيد السابق يجب أن يكون رقمًا غير سالب');
