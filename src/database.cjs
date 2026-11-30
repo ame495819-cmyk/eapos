@@ -33,7 +33,7 @@ const COLLECTIONS = {
   customerCredits: 'customer_credits', supplierCredits: 'supplier_credits',
   voidedSales: 'voided_sales'
 };
-const PROTECTED_LEDGERS = new Set(['salesReturns','purchaseReturns','customerPayments','supplierPayments','cashMovements','cardTransactions','customerCredits','supplierCredits']);
+const PROTECTED_LEDGERS = new Set(['salesReturns','purchaseReturns','customerPayments','supplierPayments','cashMovements','cashCounts','cardTransactions','customerCredits','supplierCredits']);
 const LINE_TABLES = {
   sales: 'sale_lines', purchases: 'purchase_lines',
   salesReturns: 'sales_return_lines', purchaseReturns: 'purchase_return_lines'
