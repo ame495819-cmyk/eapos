@@ -24,6 +24,30 @@ const snap = () => { const s = db.loadState(); const r = db.getDetailedProfitRep
 const before = snap();
 assert.equal(before.ret, 50); assert.equal(before.pay, 40);
 
+// A customer with an unpaid invoice cannot be removed or renamed through DB APIs.
+const withoutDebtor = db.loadState();
+withoutDebtor.customers = withoutDebtor.customers.filter(c => c.id !== 'CU1');
+assert.throws(() => db.saveState(withoutDebtor), /لا يمكن حذف العميل.*مديونية/);
+assert.throws(() => db.upsertRecord('customers', { ...db.loadState().customers.find(c => c.id === 'CU1'), name: 'اسم جديد' }), /لا يمكن تغيير اسم عميل عليه مديونية/);
+
+// Cash counts are audit records, not editable cash movements. Routine full-state saves
+// must not be able to change or remove a previously recorded count.
+const countState = db.createCashCount({ id: 'COUNT-1', date: now, actual: 125, note: 'اختبار' });
+const count = countState.cashCounts.find(x => x.id === 'COUNT-1');
+assert.ok(count, 'cash count is stored');
+assert.equal(count.actual, 125);
+assert.equal(count.difference, 25, 'expected opening cash plus customer collection');
+const tamperedCounts = db.loadState();
+tamperedCounts.cashCounts[0].actual = 1;
+tamperedCounts.cashCounts = [];
+db.saveState(tamperedCounts);
+assert.equal(db.loadState().cashCounts.find(x => x.id === 'COUNT-1').actual, 125, 'cash count cannot be edited or deleted through routine save');
+
+// Item history and non-zero stock force archive, never physical deletion.
+const itemResult = db.removeOrArchiveItem('I1');
+assert.equal(itemResult.action, 'archived');
+assert.equal(db.loadState().items.find(x => x.id === 'I1').archived, true);
+
 // Edit old return and old collection, delete cash movements, through a full save.
 const edited = db.loadState();
 edited.salesReturns[0].total = 5; edited.salesReturns[0].refundAmount = 5;
