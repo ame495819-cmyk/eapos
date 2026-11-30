@@ -318,7 +318,9 @@ function registerIpc() {
     const raw=String(phone||'').trim();
     let digits=raw.replace(/[\s()+.-]/g,'');
     if(!/^\d{8,15}$/.test(digits)) throw new Error('رقم الهاتف غير صحيح');
-    if(digits.startsWith('0')) digits='20'+digits.slice(1);
+    if(digits.startsWith('00')) digits=digits.slice(2);
+    else if(digits.startsWith('0')) digits='20'+digits.slice(1);
+    else if(/^1[0125]\d{8}$/.test(digits)) digits='20'+digits;
     const url='https://wa.me/'+digits+'?text='+encodeURIComponent(String(message||'').slice(0,1000));
     await shell.openExternal(url);
     return { opened:true };
