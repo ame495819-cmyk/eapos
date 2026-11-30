@@ -186,7 +186,7 @@ function sanitizeStateForUser(state) {
   const out={...state};
   if(!p.canSell){for(const k of ['sales','salesReturns','customers','customerPayments','customerCredits','quotations'])out[k]=[];}
   if(!p.canPurchase){for(const k of ['purchases','purchaseReturns','suppliers','supplierPayments','supplierCredits'])out[k]=[];}
-  if(!p.canManageExpenses){for(const k of ['expenses','cashMovements','cardTransactions'])out[k]=[];}
+  if(!p.canManageExpenses){for(const k of ['expenses','cashMovements','cashCounts','cardTransactions'])out[k]=[];}
   if(!p.canManageItems){for(const k of ['stockMovements','stocktakes'])out[k]=[];}
   if(!p.canViewReports)out.auditLog=[];
   out.users=[]; out.maintenance=[]; out.technicians=[]; out.voidedSales=[];
@@ -206,7 +206,7 @@ function isChannelAllowed(channel, args) {
   if(channel.startsWith('eapos:sale-')) return !!p.canSell;
   if(channel.startsWith('eapos:purchase-')||channel.startsWith('eapos:supplier-payment')) return !!p.canPurchase;
   if(channel==='eapos:profit-report-get') return user.role === 'admin';
-  if(channel.startsWith('eapos:expense-')||channel==='eapos:cash-movement-create'||channel==='eapos:card-transaction-create') return !!p.canManageExpenses;
+  if(channel.startsWith('eapos:expense-')||channel==='eapos:cash-movement-create'||channel==='eapos:cash-count-create'||channel==='eapos:card-transaction-create') return !!p.canManageExpenses;
   if(channel==='eapos:stock-adjust'||channel==='eapos:stocktake-create'||channel==='eapos:category-delete') return !!p.canManageItems;
   if(channel==='eapos:item-remove') return !!p.canManageItems;
   if(channel==='eapos:customer-payment-create'||channel==='eapos:open-whatsapp') return !!p.canSell;
@@ -363,6 +363,7 @@ function registerIpc() {
   handle('eapos:expense-update', expense => db.updateExpense(expense));
   handle('eapos:expense-void', id => db.voidExpense(id));
   handle('eapos:cash-movement-create', movement => db.createCashMovement(movement));
+  handle('eapos:cash-count-create', record => db.createCashCount(record));
   handle('eapos:department-transfer-create', transfer => { if (authenticatedUser?.role !== 'admin') throw new Error('تحويلات خزائن الأقسام للمدير فقط'); return db.createDepartmentTransfer(transfer); });
   handle('eapos:department-opening-update', input => { if (authenticatedUser?.role !== 'admin') throw new Error('تعديل الأرصدة الافتتاحية للمدير فقط'); return db.updateDepartmentOpening(input); });
   handle('eapos:card-transaction-create', movement => db.createCardTransaction(movement));
