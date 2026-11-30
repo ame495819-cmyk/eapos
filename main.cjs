@@ -246,10 +246,16 @@ function registerLicenseIpc() {
 }
   function startBackupSchedule() {
     if (scheduledBackupTimer || isTrialExpiredReadOnly || !db) return;
-    try { db.createBackup('startup'); } catch (error) { console.error('Startup SQLite backup failed:', error); }
-    createExternalBackup('startup', false).catch(error => console.warn('Startup external backup skipped:', error.message));
+    // A brand-new installation has no app_state until first-run setup is completed.
+    // Skip empty-database backup attempts instead of reporting them as failures.
+    if (db.hasState?.()) {
+      try { db.createBackup('startup'); } catch (error) { console.error('Startup SQLite backup failed:', error); }
+      createExternalBackup('startup', false).catch(error => console.warn('Startup external backup skipped:', error.message));
+    }
+    // Keep the timer alive before setup; the first saved state is backed up hourly.
     scheduledBackupTimer = setInterval(() => {
-      try { db?.createBackup('hourly'); } catch (error) { console.error('Hourly SQLite backup failed:', error); }
+      if (!db?.hasState?.()) return;
+      try { db.createBackup('hourly'); } catch (error) { console.error('Hourly SQLite backup failed:', error); }
       createExternalBackup('hourly', true).catch(error => console.warn('Hourly external backup skipped:', error.message));
     }, 60 * 60 * 1000);
     scheduledBackupTimer.unref?.();
@@ -465,7 +471,7 @@ function createWindow() {
         detail: 'سيحفظ البرنامج نسخة داخلية آمنة، ثم يحاول إنشاء نسخة خارجية قبل الخروج.'
       });
       if (answer.response === 0) {
-        try { if (db && !isTrialExpiredReadOnly) { db.createBackup('before-exit'); await createExternalBackup('before-exit', true); } }
+        try { if (db && !isTrialExpiredReadOnly && db.hasState?.()) { db.createBackup('before-exit'); await createExternalBackup('before-exit', true); } }
         catch (backupError) {
           const warning = await dialog.showMessageBox(win, {
             type: 'warning', buttons: ['إغلاق بدون نسخة خارجية', 'العودة للبرنامج'],
@@ -560,6 +566,6 @@ app.on('before-quit', (event) => {
   }
   isQuitting = true;
   if (scheduledBackupTimer) clearInterval(scheduledBackupTimer);
-  if (!isTrialExpiredReadOnly) { try { db?.createBackup?.('before-exit'); } catch {} }
+  if (!isTrialExpiredReadOnly && db?.hasState?.()) { try { db.createBackup('before-exit'); } catch {} }
   try { db?.close(); } catch {}
 });
