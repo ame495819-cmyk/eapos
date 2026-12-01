@@ -2816,93 +2816,30 @@
     }
   };
 
-  window.deleteCashMovement = async function(id) {
-    const m = (db.cashMovements || []).find(x => String(x.id) === String(id));
-    if (!m) return toast('حركة الخزنة غير موجودة');
-
-    const desc = m.description || m.ref || 'حركة نقدية';
-    const amt = typeof money === 'function' ? money(m.amount) : `${m.amount} ج.م`;
-    if (!confirm(`هل أنت متأكد من حذف حركة الخزنة رقم (${m.id})؟\nالبيان: ${desc}\nالمبلغ: ${amt}\nسيتم حذفها نهائياً وتحديث رصيد الخزنة.`)) return;
-
+  window.reverseCashMovement = async function(id) {
+    const movement = (db.cashMovements || []).find(x => String(x.id) === String(id));
+    if (!movement) return toast('حركة الخزنة غير موجودة');
+    if (!confirm(`سيتم إضافة حركة عكسية بقيمة ${money(movement.amount)} مع الاحتفاظ بالحركة الأصلية وسجلها. هل تريد المتابعة؟`)) return;
     try {
-      db.cashMovements = (db.cashMovements || []).filter(x => String(x.id) !== String(id));
-
-      if (typeof persist === 'function') await persist();
+      await window.eaposNative.reverseCashMovement({
+        id: String(id),
+        reversalId: 'CM-REV-' + Date.now() + '-' + Math.floor(Math.random() * 100000),
+        date: new Date().toISOString()
+      });
       if (window.eaposNative?.loadState) db = normalizeDatabase(await window.eaposNative.loadState());
-      db.cashMovements = (db.cashMovements || []).filter(x => String(x.id) !== String(id));
-
       renderCashbox();
       if (typeof renderAll === 'function') renderAll();
-      toast('تم حذف حركة الخزنة وتحديث الرصيد بنجاح');
+      toast('تم عكس الحركة وإضافة قيد مقابل دون حذف السجل الأصلي');
     } catch (err) {
       try { if (window.eaposNative?.loadState) db = normalizeDatabase(await window.eaposNative.loadState()); } catch {}
-      toast('تعذر حذف حركة الخزنة: ' + err.message);
+      toast('تعذر عكس حركة الخزنة: ' + err.message);
     }
   };
 
-  window.openEditCashMovement = function(id) {
-    const m = (db.cashMovements || []).find(x => String(x.id) === String(id));
-    if (!m) return toast('حركة الخزنة غير موجودة');
-
-    const d = m.date ? String(m.date).slice(0, 10) : new Date().toISOString().slice(0, 10);
-    modal('تعديل حركة الخزنة', `
-      <div class="formgrid">
-        <div class="field span2">
-          <label>البيان / الوصف *</label>
-          <input id="editCmDesc" value="${safe(m.description || '')}" placeholder="اكتب وصف الحركة">
-        </div>
-        <div class="field">
-          <label>المبلغ *</label>
-          <input id="editCmAmount" type="number" step="any" min="0" value="${m.amount || 0}">
-        </div>
-        <div class="field">
-          <label>النوع *</label>
-          <select id="editCmDirection">
-            <option value="in" ${m.direction === 'in' ? 'selected' : ''}>مقبوضات (تحصيل / توريد)</option>
-            <option value="out" ${m.direction === 'out' ? 'selected' : ''}>مدفوعات (صرف)</option>
-          </select>
-        </div>
-        <div class="field span2">
-          <label>التاريخ *</label>
-          <input id="editCmDate" type="date" value="${d}">
-        </div>
-      </div>
-    `, `
-      <button class="btn" type="button" onclick="closeModal()">إلغاء</button>
-      <button class="btn primary" type="button" onclick="saveEditCashMovement('${safe(id)}')">حفظ التعديل</button>
-    `);
-  };
-
-  window.saveEditCashMovement = async function(id) {
-    const m = (db.cashMovements || []).find(x => String(x.id) === String(id));
-    if (!m) return toast('حركة الخزنة غير موجودة');
-
-    const desc = $('editCmDesc')?.value?.trim();
-    const amount = Number($('editCmAmount')?.value);
-    const direction = $('editCmDirection')?.value;
-    const date = $('editCmDate')?.value;
-
-    if (!desc || !Number.isFinite(amount) || amount <= 0 || !date || !['in', 'out'].includes(direction)) {
-      return toast('يرجى ملء جميع الحقول المطلوبة بمبلغ صحيح');
-    }
-
-    try {
-      m.description = desc;
-      m.amount = amount;
-      m.direction = direction;
-      m.date = new Date(date + 'T12:00:00').toISOString();
-
-      if (typeof persist === 'function') await persist();
-      if (window.eaposNative?.loadState) db = normalizeDatabase(await window.eaposNative.loadState());
-
-      closeModal();
-      renderCashbox();
-      if (typeof renderAll === 'function') renderAll();
-      toast('تم تعديل حركة الخزنة وتحديث الرصيد بنجاح');
-    } catch (err) {
-      toast('تعذر تعديل حركة الخزنة: ' + err.message);
-    }
-  };
+  // Compatibility aliases: ledger entries are immutable; correct them by reversal.
+  window.deleteCashMovement = id => window.reverseCashMovement(id);
+  window.openEditCashMovement = () => toast('حركات الخزنة سجلات مالية ثابتة؛ اعكس الحركة ثم سجّل الحركة الصحيحة');
+  window.saveEditCashMovement = () => toast('حركات الخزنة لا تُعدّل مباشرة؛ اعكس الحركة ثم سجّل الحركة الصحيحة');
 
   renderCustomers = function() {
     const tb = $('customerRows');
@@ -3018,19 +2955,37 @@
       hr.dataset.cashProAct = '1';
     }
 
-    tb.innerHTML = f.map(m => `
+    const isLinkedMovement = m => {
+      const ref = String(m.ref || '');
+      return !!m.returnId || !!m.transferId || !!m.reversesId ||
+        (db.sales || []).some(x => String(x.id) === ref) ||
+        (db.purchases || []).some(x => String(x.id) === ref) ||
+        (db.salesReturns || []).some(x => String(x.id) === ref) ||
+        (db.purchaseReturns || []).some(x => String(x.id) === ref) ||
+        (db.customerPayments || []).some(x => String(x.id) === ref) ||
+        (db.supplierPayments || []).some(x => String(x.id) === ref) ||
+        (db.expenses || []).some(x => String(x.id) === ref || 'REV-' + String(x.id) === ref) ||
+        (db.maintenance || []).some(x => String(x.id) === ref);
+    };
+    const reversedIds = new Set(rows.filter(x => x.reversesId).map(x => String(x.reversesId)));
+    tb.innerHTML = f.map(m => {
+      const action = m.reversesId
+        ? '<span class="tag">حركة عكس</span>'
+        : reversedIds.has(String(m.id))
+          ? '<span class="tag">تم عكسها</span>'
+          : isLinkedMovement(m)
+            ? '<span class="tag">مرتبطة بمستند</span>'
+            : `<button class="btn small red" type="button" onclick="reverseCashMovement('${safe(m.id || '')}')">عكس الحركة</button>`;
+      return `
       <tr>
         <td>${new Date(m.date).toLocaleString((db?.settings?.numberFormat === 'latin') ? 'en-US' : 'ar-EG')}</td>
         <td>${escapeHtml(m.description || '')}</td>
         <td><span class="tag ${m.direction === 'in' ? 'green' : 'orange'}">${m.direction === 'in' ? 'مقبوضات' : 'مدفوعات'}</span></td>
         <td><b>${money(m.amount)}</b></td>
         <td>${escapeHtml(m.ref || '—')}</td>
-        <td class="cashactcell">
-          <button class="btn small" type="button" onclick="openEditCashMovement('${safe(m.id || '')}')">تعديل</button>
-          <button class="btn small red" type="button" onclick="deleteCashMovement('${safe(m.id || '')}')">حذف</button>
-        </td>
-      </tr>
-    `).join('') || '<tr><td colspan="6" class="empty">لا توجد حركات خزنة</td></tr>';
+        <td class="cashactcell">${action}</td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="6" class="empty">لا توجد حركات خزنة</td></tr>';
   };
 
   function setupSupplierStatementPrintButton() {
