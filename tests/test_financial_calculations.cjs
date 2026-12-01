@@ -305,7 +305,27 @@ const advanceStatementFixture = {
 const advanceStatementContext = { db: advanceStatementFixture, normSearch: x => String(x||'').toLowerCase(), money: x => String(Number(x||0).toFixed(2)), escapeHtml: x => String(x), modal: (_title, body) => { advanceStatement = body; }, customerDueByName: () => ({ due: 0 }) };
 vm.runInNewContext(`${statementMatch}; showCustomerStatement('عميل مقدم كشف')`, advanceStatementContext);
 assert(advanceStatement.includes('رصيد الكشف: <b>-5.00</b>'), 'customer statement preserves the remaining advance after a partial return without inventing a cash refund');
+let openingStatement = '';
+const openingStatementFixture = {
+  sales: [], salesReturns: [],
+  customers: [{ id: 'OC1', name: 'عميل رصيد افتتاحي', openingBalance: 100, openingPaid: 30 }],
+  customerPayments: [{ id: 'OP1', customer: 'عميل رصيد افتتاحي', date: '2026-11-10', amount: 30, allocations: [{ invoiceId: 'OPENING', amount: 30 }] }],
+  customerCredits: []
+};
+const openingStatementContext = { db: openingStatementFixture, normSearch: x => String(x||'').toLowerCase(), money: x => String(Number(x||0).toFixed(2)), escapeHtml: x => String(x), modal: (_title, body) => { openingStatement = body; }, customerDueByName: () => ({ due: 70 }) };
+vm.runInNewContext(`${statementMatch}; customerOpeningEvents = ${[...html.matchAll(/function customerOpeningEvents\(events,name\)\{[\s\S]*?\n\}/g)].at(-1)?.[0]}; showCustomerStatement('عميل رصيد افتتاحي')`, openingStatementContext);
+assert(openingStatement.includes('رصيد سابق (قبل استخدام البرنامج)'), 'customer statement includes opening balance');
+assert(openingStatement.includes('تحصيل من الرصيد السابق'), 'customer statement identifies payment allocated to opening balance');
+assert(openingStatement.includes('رصيد الكشف: <b>70.00</b>'), 'customer opening balance statement reconciles to the remaining opening debt');
 
-console.log('PASS financial calculations, purchase average-cost edits, and historical movement guards');
+const inventoryMatch = [...html.matchAll(/function inventoryValuation\(\)\{[\\s\\S]*?\\n\}/g)].at(-1)?.[0] || '';
+assert(inventoryMatch.includes('avgCost??x.cost'), 'inventory valuation uses moving-average cost, not the last purchase price');
+const inventoryFixture = { items: [{ id: 'AVG', qty: 8, cost: 30, avgCost: 20, price: 50, archived: false }] };
+const inventoryResult = vm.runInNewContext(`${inventoryMatch}; inventoryValuation()`, { db: inventoryFixture, _n: x => Number(x)||0, $: () => null });
+assert.equal(inventoryResult.cost, 160, 'inventory purchase value uses 8 units at 20 moving-average cost, not 30 last purchase cost');
+const groupMatch = [...html.matchAll(/function _invGroup\(list\)\{[\\s\\S]*?\\n\}/g)].at(-1)?.[0] || '';
+assert(groupMatch.includes('avgCost??x.cost'), 'category inventory valuation also uses moving-average cost');
+
+console.log('PASS financial calculations, opening-balance statements, average-cost inventory valuation, and historical movement guards');
 db.close();
 for (const suffix of ['', '-wal', '-shm']) { try { fs.unlinkSync(file + suffix); } catch {} }
