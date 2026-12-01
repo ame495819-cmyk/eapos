@@ -47,6 +47,22 @@ report = db.getDetailedProfitReport({ period: 'all' });
 assert.equal(report.netSales, 0);
 assert.equal(report.cogs, 0);
 
+// A Visa-funded return must reverse the card settlement, never the cash drawer.
+db.createSale({ id: 'S-VISA-RETURN', date: now, customer: 'عميل فيزا', pay: 'فيزا',
+  items: [{ id: 'I1', qty: 1, price: 60 }], subtotal: 60, discount: 0, total: 60, paid: 60 });
+const cashBeforeVisaReturn = db.loadState().cashMovements.reduce((n,m)=>n+(m.direction==='in'?1:-1)*Number(m.amount||0),0);
+const cardBeforeVisaReturn = db.loadState().cardTransactions.reduce((n,m)=>n+(m.direction==='in'?1:-1)*Number(m.amount||0),0);
+db.createSaleReturn({ id: 'SR-VISA-RETURN', saleId: 'S-VISA-RETURN', date: now, total: 30,
+  items: [{ id: 'I1', qty: 0.5 }] });
+let visaReturnState = db.loadState();
+assert.equal(visaReturnState.salesReturns.find(x=>x.id==='SR-VISA-RETURN').cashRefundAmount, 30);
+assert.equal(visaReturnState.cardTransactions.filter(x=>x.returnId==='SR-VISA-RETURN'&&x.direction==='out').reduce((n,m)=>n+Number(m.amount||0),0),30,
+  'Visa return creates an equal card refund');
+assert.equal(visaReturnState.cashMovements.reduce((n,m)=>n+(m.direction==='in'?1:-1)*Number(m.amount||0),0),cashBeforeVisaReturn,
+  'Visa return does not change the cash drawer');
+assert.equal(visaReturnState.cardTransactions.reduce((n,m)=>n+(m.direction==='in'?1:-1)*Number(m.amount||0),0),cardBeforeVisaReturn-30,
+  'Visa balance decreases by the refunded amount');
+
 // Switching a paid sale between cash, card, and credit must reverse the old
 // tender and add the new tender exactly once.
 const cashBeforeTenderSwitch = db.loadState().cashMovements.reduce((n,m)=>n+(m.direction==='in'?1:-1)*Number(m.amount||0),0);
