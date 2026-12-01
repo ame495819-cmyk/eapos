@@ -162,9 +162,21 @@ async function createBackup({ directory, state, appVersion = 'unknown', reason =
   if (verified.checksum !== checksum) throw new Error('فشل التحقق من النسخة الجديدة؛ لم يتم حذف أي نسخة قديمة');
   if (!keepAll) {
     const all = await listBackups(directory);
-    // Keep only the newest two verified external recovery points.
-    const rotating = all.filter(x => !x.name.endsWith(`-keep${EXTENSION}`)).sort((a, b) => String(b.modifiedAt).localeCompare(String(a.modifiedAt)));
-    const keep = new Set(rotating.slice(0, 2).map(x => x.name));
+    // Count only backups whose payload and checksum still verify. A damaged
+    // older file must not displace a healthy recovery point during rotation.
+    const rotating = all.filter(x => !x.name.endsWith(`-keep${EXTENSION}`))
+      .sort((a, b) => String(b.modifiedAt).localeCompare(String(a.modifiedAt)) || b.name.localeCompare(a.name));
+    const verified = [];
+    for (const candidate of rotating) {
+      try {
+        await readBackup({ directory, name: candidate.name });
+        verified.push(candidate);
+      } catch {
+        // It is safe to prune a corrupt rotating copy only after the new copy
+        // has been written and verified successfully above.
+      }
+    }
+    const keep = new Set(verified.slice(0, 2).map(x => x.name));
     for (const stale of rotating) if (!keep.has(stale.name)) await fs.unlink(path.join(directory, stale.name)).catch(() => {});
   }
   return { created: true, name, size: stat.size, checksum, directory };
