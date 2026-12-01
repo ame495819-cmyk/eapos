@@ -267,6 +267,9 @@ expenseState = db.loadState();
 const expenseNetAfterVoid = expenseState.cashMovements.filter(m => m.ref === 'EXP-FLOW' || m.ref === 'REV-EXP-FLOW').reduce((n,m)=>n+(m.direction==='in'?1:-1)*Number(m.amount||0),0);
 assert.equal(expenseNetAfterVoid, 0, 'voiding an edited expense must reverse its complete net cash effect');
 assert.equal(expenseState.expenses.find(x => x.id === 'EXP-FLOW').status, 'void');
+const reverseCountAfterVoid = expenseState.cashMovements.filter(m => m.ref === 'REV-EXP-FLOW').length;
+assert.throws(() => db.voidExpense('EXP-FLOW'), /المصروف غير موجود أو ملغي/, 'an expense cannot be voided twice');
+assert.equal(db.loadState().cashMovements.filter(m => m.ref === 'REV-EXP-FLOW').length, reverseCountAfterVoid, 'repeat cancellation cannot create a second cash reversal');
 assert.equal(db.getDetailedProfitReport({ period: 'all' }).totalExpenses, 0, 'voided expense must not reduce net profit');
 
 // Card transactions must never change the cash drawer; cash and card balances are separate.
