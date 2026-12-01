@@ -696,19 +696,35 @@ function restoreSupplier(id){
   persist();renderSuppliers();renderSupplierLedger();if(typeof renderAll==='function')renderAll();
   toast('تمت استعادة المورد إلى القائمة النشطة');
 }
-function deleteSupplier(id){
-  const s=(db.suppliers||[]).find(x=>String(x.id)===String(id));
-  if(!s)return toast('المورد غير موجود');
-  if(!confirm(`هل أنت متأكد من حذف المورد (${s.name}) نهائياً؟`))return;
-  db.suppliers=(db.suppliers||[]).filter(x=>String(x.id)!==String(id));
-  (db.purchases||[]).forEach(p=>{if(String(p.supplierId)===String(id))p.supplierId='';});
-  db.supplierPayments=(db.supplierPayments||[]).filter(sp=>String(sp.supplierId)!==String(id));
-  db.supplierCredits=(db.supplierCredits||[]).filter(sc=>String(sc.supplierId)!==String(id));
-  persist();
-  if(typeof renderSuppliers==='function')renderSuppliers();
-  if(typeof renderSupplierLedger==='function')renderSupplierLedger();
-  if(typeof renderAll==='function')renderAll();
-  toast('تم حذف المورد بنجاح');
+async function deleteSupplier(id){
+  const supplier=(db.suppliers||[]).find(x=>String(x.id)===String(id));
+  if(!supplier)return toast('المورد غير موجود');
+  const balance=supplierBalance(id);
+  if(Number(balance?.due||0)>0.009)return toast('لا يمكن حذف المورد قبل تسوية كامل المديونية: '+money(balance.due));
+  const hasHistory=(db.purchases||[]).some(x=>String(x.supplierId)===String(id))||
+    (db.purchaseReturns||[]).some(x=>String(x.supplierId)===String(id))||
+    (db.supplierPayments||[]).some(x=>String(x.supplierId)===String(id))||
+    (db.supplierCredits||[]).some(x=>String(x.supplierId)===String(id))||
+    Number(supplier.openingBalance||0)!==0;
+  if(hasHistory){
+    if(supplier.archived)return toast('المورد مؤرشف بالفعل');
+    if(!confirm('رصيد المورد صفر، لكن له سجلات سابقة. سيتم أرشفته مع الاحتفاظ بالفواتير والدفعات والمرتجعات. هل تريد المتابعة؟'))return;
+    supplier.archived=true;supplier.archivedAt=new Date().toISOString();
+    audit('supplier_archived',{supplierId:id,supplier:supplier.name,historicalRecordsPreserved:true});
+  }else{
+    if(!confirm(`هل تريد حذف المورد (${supplier.name}) نهائيًا؟ لا توجد له حركات مرتبطة.`))return;
+    db.suppliers=(db.suppliers||[]).filter(x=>String(x.id)!==String(id));
+    audit('supplier_deleted_without_history',{supplierId:id,supplier:supplier.name});
+  }
+  try{
+    await persist();
+    if(window.eaposNative?.loadState)db=normalizeDatabase(await window.eaposNative.loadState());
+    renderSuppliers();if(typeof renderSupplierLedger==='function')renderSupplierLedger();if(typeof renderAll==='function')renderAll();
+    toast(hasHistory?'تمت أرشفة المورد مع الاحتفاظ بسجلاته':'تم حذف المورد');
+  }catch(error){
+    try{if(window.eaposNative?.loadState)db=normalizeDatabase(await window.eaposNative.loadState());}catch{}
+    toast('تعذر حفظ إجراء المورد: '+error.message);
+  }
 }
 function supplierPayment(id){let s=db.suppliers.find(x=>x.id===id);modal('تسجيل دفعة — '+s.name,`<div class="formgrid">${field('المبلغ','payAmount','0','number')}${field('التاريخ','payDate','','date',new Date().toISOString().slice(0,10))}${field('ملاحظات','payNote','اختياري')}</div><p>الرصيد الحالي: <b>${money(supplierDue(id))}</b></p>`,`<button class="btn" onclick="closeModal()">إلغاء</button><button class="btn primary" onclick="saveSupplierPayment('${id}')">حفظ الدفعة</button>`)}
 function saveSupplierPayment(id){let amount=+$('payAmount').value;if(amount<=0){toast('اكتب مبلغ صحيح');return}db.supplierPayments ||= [];db.supplierPayments.push({id:nextId('SPAY',db.supplierPayments),supplierId:id,amount,date:$('payDate').value,note:$('payNote').value}); // payment allocated against supplier overall balance
