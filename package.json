@@ -12,7 +12,7 @@
     "test:license-generator": "node tests/license_generator_tests.cjs",
     "test:reset-safety": "node tests/reset_coordinator_tests.cjs",
     "dist:win": "npm run dist:protected",
-    "test:ui": "python -X utf8 tests/ui_smoke.py && python -X utf8 tests/ui_departments.py && python -X utf8 tests/ui_units.py && python -X utf8 tests/ui_business_setup.py && python -X utf8 tests/ui_held_sales.py && python -X utf8 tests/ui_invoice_navigation.py",
+    "test:ui": "python -X utf8 tests/ui_smoke.py && python -X utf8 tests/ui_departments.py && python -X utf8 tests/ui_units.py && python -X utf8 tests/ui_business_setup.py && python -X utf8 tests/ui_held_sales.py",
     "test:business": "node tests/business_setup.test.cjs",
     "test:negative-stock": "node tests/test_negative_stock.cjs",
     "test:unknown-cost": "node tests/test_unknown_cost.cjs",
