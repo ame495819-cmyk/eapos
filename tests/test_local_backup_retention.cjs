@@ -36,7 +36,13 @@ try {
   const backupDir = path.join(dir, 'auto-backups');
   const files = fs.readdirSync(backupDir).filter(name => /^eapos-\d{13}.*\.sqlite$/.test(name));
   assert.equal(files.length, 2, 'scheduled and reset backups share the same two-file retention limit');
-  for (const name of files) {
+  const olderId = Math.min(...files.map(name => Number(name.match(/^eapos-(\d{13})/)[1])));
+  db.createBackup('before-restore', olderId);
+  const afterProtectedRestore = fs.readdirSync(backupDir).filter(name => /^eapos-\d{13}.*\.sqlite$/.test(name));
+  assert.equal(afterProtectedRestore.length, 2, 'protecting an older restore source must not create a third backup');
+  assert(afterProtectedRestore.some(name => Number(name.match(/^eapos-(\d{13})/)[1]) === olderId),
+    'the selected restore source remains available until restore completes');
+  for (const name of afterProtectedRestore) {
     const backup = new Driver(path.join(backupDir, name));
     try {
       const check = backup.prepare('PRAGMA quick_check').get();
