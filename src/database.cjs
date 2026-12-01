@@ -1481,7 +1481,7 @@ function openDatabase(filename, backupLimit = 2) {
     if (LINE_TABLES.sales) sql.prepare(`DELETE FROM ${LINE_TABLES.sales} WHERE sale_id=?`).run(sid);
     sql.prepare('DELETE FROM sales WHERE id=?').run(sid);
 
-    const voided = { ...sale, voidedAt: nowIso(), voidedBy: by, removed };
+    const voided = { ...sale, voidedAt: nowIso(), voidedBy: by, voidReason: String(params?.reason || '').trim(), removed };
     insertOperationalRecord('voidedSales', voided);
     addAudit({ auditLog: [] }, 'sale_voided', {
       saleId: sid, total: sale.total, customer: sale.customer, user: by,
