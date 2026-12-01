@@ -1,0 +1,23 @@
+{
+  "appId": "com.eapos.cleanreset",
+  "productName": "EaPOS Clean Reset",
+  "asar": true,
+  "directories": {
+    "output": "dist-clean-reset"
+  },
+  "files": [
+    "package.json",
+    "tools/clean-reset/**/*"
+  ],
+  "extraMetadata": {
+    "main": "tools/clean-reset/main.cjs",
+    "dependencies": {}
+  },
+  "win": {
+    "target": [
+      "portable"
+    ],
+    "artifactName": "EaPOS-Clean-Reset-${version}.${ext}",
+    "signAndEditExecutable": false
+  }
+}
