@@ -354,6 +354,16 @@ vm.runInNewContext(`${supplierOpeningMatch}; ${supplierStatementMatch}; showSupp
 supplierStatementHtml = supplierStatementElements.supplierStatementRows.innerHTML;
 assert(supplierStatementHtml.includes('رصيد مرحل من قبل الفترة'), 'supplier statement shows a brought-forward balance when a date range is selected');
 assert(supplierStatementHtml.includes('120.00'), 'supplier brought-forward balance includes opening debt, earlier invoices, and earlier payments');
+const metricsMatch = [...html.matchAll(/function salesMetricsFor\(sales,returns\)\{[\s\S]*?\n\}/g)].at(-1)?.[0] || '';
+const metricsFixture = {
+  items: [{ id: 'DISC', name: 'صنف خصم', avgCost: 40, cost: 55 }],
+  sales: [{ id: 'DISC-SALE', total: 90, items: [{ id: 'DISC', name: 'صنف خصم', qty: 1, price: 100, cost: 40 }] }]
+};
+const metrics = vm.runInNewContext(`${metricsMatch}; salesMetricsFor(db.sales,[{ saleId: 'DISC-SALE', items: [{ id: 'DISC', name: 'صنف خصم', qty: 0.5, price: 100, cost: 40 }] }])`, { db: metricsFixture });
+assert.equal(metrics.revenue, 45, 'home dashboard nets sale returns using the original invoice discount ratio');
+assert.equal(metrics.returnedRevenue, 45, 'home dashboard return value reflects the discounted invoice amount');
+assert.equal(metrics.cost, 20, 'home dashboard nets the returned cost at the historical sold cost');
+assert.equal(metrics.profit, 25, 'home dashboard gross profit reconciles after a discounted partial return');
 
 console.log('PASS financial calculations, opening-balance statements, average-cost inventory valuation, and historical movement guards');
 db.close();
