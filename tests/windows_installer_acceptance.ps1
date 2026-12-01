@@ -29,17 +29,16 @@ function Install-EaPOS {
 Install-EaPOS
 $resources = Join-Path $installDir 'resources'
 $unpacked = Join-Path $resources 'app.asar.unpacked'
-$nativeSqlite = Get-ChildItem -Path $unpacked -Recurse -Filter 'better_sqlite3.node' -File -ErrorAction SilentlyContinue |
-  Select-Object -First 1
-if (-not $nativeSqlite) {
+$nativeSqlite = Join-Path $unpacked 'node_modules\better-sqlite3\prebuilds\win32-x64.node'
+if (-not (Test-Path $nativeSqlite)) {
   $asar = Join-Path $resources 'app.asar'
   if (Test-Path $asar) {
-    $asarEntries = & node -e "const a=require('@electron/asar'); console.log(a.listPackage(process.argv[1]).filter(x => /better-sqlite3/i.test(x)).join('\\n'))" $asar
-    Write-Host "better-sqlite3 package entries inside app.asar: $asarEntries"
+    $asarEntries = & node -e "const a=require('@electron/asar'); console.log(a.listPackage(process.argv[1]).filter(x => /better-sqlite3|win32-x64\\.node/i.test(x)).join('\\n'))" $asar
+    Write-Host "better-sqlite3 package and native entries inside app.asar: $asarEntries"
   }
-  $otherNative = Get-ChildItem -Path $resources -Recurse -Filter 'better_sqlite3.node' -File -ErrorAction SilentlyContinue
-  if ($otherNative) { Write-Host "SQLite native files elsewhere: $($otherNative.FullName -join '; ')" }
-  throw 'better-sqlite3 N-API binary was not unpacked beside app.asar.'
+  $otherNative = Get-ChildItem -Path $resources -Recurse -Filter '*.node' -File -ErrorAction SilentlyContinue
+  if ($otherNative) { Write-Host "Native files elsewhere: $($otherNative.FullName -join '; ')" }
+  throw 'better-sqlite3 Windows N-API prebuild was not copied beside app.asar.'
 }
 
 # Install the same version again to exercise the normal NSIS upgrade path.

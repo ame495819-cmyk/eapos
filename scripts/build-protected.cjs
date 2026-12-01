@@ -105,10 +105,13 @@ async function main() {
   fs.writeFileSync(path.join(stage, integrity.MANIFEST), JSON.stringify(integrity.signManifest(integrity.buildManifest(stage), privateKeyPem)));
   console.log('5/5 بناء المثبّت (تثبيت الاعتماديات قد ياخد عدة دقايق)…');
   run('npm', ['ci'], stage);
-  const sqliteNative = path.join(stage, 'node_modules', 'better-sqlite3', 'build', 'Release', 'better_sqlite3.node');
-  if (!fs.existsSync(sqliteNative)) throw new Error('better-sqlite3 N-API binary is missing after staged npm ci: ' + sqliteNative);
-  console.log('SQLite N-API binary ready for packaging: ' + sqliteNative);
+  const sqliteNative = path.join(stage, 'node_modules', 'better-sqlite3', 'prebuilds', 'win32-x64.node');
+  if (!fs.existsSync(sqliteNative)) throw new Error('better-sqlite3 Windows N-API prebuild is missing after staged npm ci: ' + sqliteNative);
+  console.log('SQLite Windows N-API prebuild ready for packaging: ' + sqliteNative);
   run('npx', ['electron-builder', '--win', 'nsis', `-c.directories.output=${path.join(ROOT, 'dist')}`], stage);
+  const packagedSqliteNative = path.join(ROOT, 'dist', 'win-unpacked', 'resources', 'app.asar.unpacked', 'node_modules', 'better-sqlite3', 'prebuilds', 'win32-x64.node');
+  if (!fs.existsSync(packagedSqliteNative)) throw new Error('better-sqlite3 Windows N-API prebuild was not copied into app.asar.unpacked: ' + packagedSqliteNative);
+  console.log('Packaged SQLite N-API prebuild verified: ' + packagedSqliteNative);
   if (!keepStage) fs.rmSync(stage, { recursive: true, force: true });
   console.log('\nتم. المثبّت المحمي داخل مجلد dist. جرّبه على جهاز نظيف قبل تسليمه.');
 }

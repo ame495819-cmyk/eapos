@@ -86,12 +86,17 @@
       "**/*.node",
       "node_modules/better-sqlite3/**",
       "**/node_modules/better-sqlite3/**",
-      "**/better_sqlite3.node"
+      "**/better_sqlite3.node",
+      "node_modules/better-sqlite3/prebuilds/win32-x64.node"
     ],
     "extraResources": [
       {
         "from": "node_modules/better-sqlite3/build/Release/better_sqlite3.node",
         "to": "app.asar.unpacked/node_modules/better-sqlite3/build/Release/better_sqlite3.node"
+      },
+      {
+        "from": "node_modules/better-sqlite3/prebuilds/win32-x64.node",
+        "to": "app.asar.unpacked/node_modules/better-sqlite3/prebuilds/win32-x64.node"
       }
     ]
   },
@@ -99,7 +104,6 @@
     "node": ">=22.0.0"
   },
   "allowScripts": {
-    "better-sqlite3@13.2.0": true,
     "electron@45.5.0": true
   }
 }
