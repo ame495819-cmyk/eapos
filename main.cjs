@@ -557,6 +557,7 @@ app.whenReady().then(async () => {
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 }).catch(err => { console.error('EaPOS startup failed:', err); app.quit(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+let finalQuitStarted = false;
 app.on('before-quit', (event) => {
   if (!isQuitting && BrowserWindow.getAllWindows().length) {
     event.preventDefault();
@@ -564,8 +565,26 @@ app.on('before-quit', (event) => {
     if (win && !win.isDestroyed()) win.close();
     return;
   }
+  if (finalQuitStarted) {
+    event.preventDefault();
+    return;
+  }
   isQuitting = true;
+  finalQuitStarted = true;
+  event.preventDefault();
   if (scheduledBackupTimer) clearInterval(scheduledBackupTimer);
-  if (!isTrialExpiredReadOnly && db?.hasState?.()) { try { db.createBackup('before-exit'); } catch {} }
-  try { db?.close(); } catch {}
+  (async () => {
+    if (!isTrialExpiredReadOnly && db?.hasState?.()) {
+      try { db.createBackup('before-exit'); }
+      catch (error) { console.warn('Final local SQLite backup failed:', error.message); }
+      try { await createExternalBackup('before-exit', true); }
+      catch (error) { console.warn('Final external backup failed; existing backups were preserved:', error.message); }
+    }
+    try { db?.close(); } catch {}
+    app.exit(0);
+  })().catch(error => {
+    console.error('EaPOS shutdown finalization failed:', error);
+    try { db?.close(); } catch {}
+    app.exit(1);
+  });
 });
