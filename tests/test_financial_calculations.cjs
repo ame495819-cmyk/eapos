@@ -335,13 +335,16 @@ const supplierStatementMatch = [...html.matchAll(/function showSupplierStatement
 const supplierOpeningMatch = [...html.matchAll(/function supplierOpeningEvents\(events,sid,s\)\{[\s\S]*?\n\}/g)].at(-1)?.[0] || '';
 let supplierStatementHtml = '';
 const supplierStatementFixture = {
-  suppliers: [{ id: 'OS1', name: 'مورد رصيد افتتاحي', openingBalance: 50 }],
+  suppliers: [{ id: 'OS1', name: 'مورد رصيد افتتاحي', openingBalance: 50, openingPaid: 10 }],
   purchases: [
     { id: 'OLD-P', supplierId: 'OS1', date: '2026-10-01', total: 100, paid: 0 },
     { id: 'NEW-P', supplierId: 'OS1', date: '2026-11-05', total: 200, paid: 0 }
   ],
   purchaseReturns: [],
-  supplierPayments: [{ id: 'OLD-SP', supplierId: 'OS1', date: '2026-10-15', amount: 30, initial: false }]
+  supplierPayments: [
+    { id: 'OLD-SP', supplierId: 'OS1', date: '2026-10-15', amount: 30, allocations: [{ invoiceId: 'OLD-P', amount: 30 }], initial: false },
+    { id: 'OPEN-SP', supplierId: 'OS1', date: '2026-10-20', amount: 10, allocations: [{ invoiceId: 'OPENING', amount: 10 }], initial: false }
+  ]
 };
 const supplierStatementElements = {
   supplierLedgerFrom: { value: '2026-11-01' },
@@ -359,7 +362,24 @@ const supplierStatementContext = {
 vm.runInNewContext(`${supplierOpeningMatch}; ${supplierStatementMatch}; showSupplierStatement('OS1')`, supplierStatementContext);
 supplierStatementHtml = supplierStatementElements.supplierStatementRows.innerHTML;
 assert(supplierStatementHtml.includes('رصيد مرحل من قبل الفترة'), 'supplier statement shows a brought-forward balance when a date range is selected');
-assert(supplierStatementHtml.includes('120.00'), 'supplier brought-forward balance includes opening debt, earlier invoices, and earlier payments');
+assert(supplierStatementHtml.includes('110.00'), 'supplier brought-forward balance includes opening debt, opening collections, earlier invoices, and earlier payments');
+assert(supplierStatementHtml.includes('تحصيل من الرصيد السابق'), 'supplier statement identifies collections allocated to opening balance');
+const supplierBalanceMatch = [...html.matchAll(/function supplierBalance\(sid\)\{[\s\S]*?\n\}/g)].at(-1)?.[0] || '';
+const supplierBalanceFixture = {
+  suppliers: [{ id: 'SB1', openingBalance: 50, openingPaid: 10 }],
+  purchases: [
+    { id: 'SBP1', supplierId: 'SB1', total: 100, returned: 10, paid: 20 },
+    { id: 'SBP2', supplierId: 'SB1', total: 30, returned: 0, paid: 0 }
+  ],
+  purchaseReturns: [
+    { id: 'SBR1', supplierId: 'SB1', purchaseId: 'SBP1', total: 10 },
+    { id: 'SBR2', supplierId: 'SB1', purchaseId: 'SBP2', total: 40 }
+  ],
+  supplierCredits: [{ id: 'SC1', supplierId: 'SB1', amount: 15, applied: 5 }]
+};
+const supplierBalanceResult = vm.runInNewContext(`${supplierBalanceMatch}; supplierBalance('SB1')`, { db: supplierBalanceFixture });
+assert.equal(supplierBalanceResult.due, 100, 'supplier balance includes unpaid opening balance and invoice debt after returns and available credits');
+assert.equal(supplierBalanceResult.credit, 10, 'supplier balance exposes unused supplier return credit separately');
 const metricsMatch = [...html.matchAll(/function salesMetricsFor\(sales,returns\)\{[\s\S]*?\n\}/g)].at(-1)?.[0] || '';
 const metricsFixture = {
   items: [{ id: 'DISC', name: 'صنف خصم', avgCost: 40, cost: 55 }],
