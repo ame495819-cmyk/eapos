@@ -77,6 +77,37 @@ with sync_playwright() as p:
     rec.locator('#pass').fill('newpass123');rec.locator('#confirm').fill('newpass123');rec.locator('button[type=submit]').click();rec.wait_for_timeout(100)
     assert 'تم تغيير كلمة مرور المدير بنجاح' in rec.locator('#msg').inner_text()
     print('PASS separate recovery utility UI')
+    # Invoice navigation: previous/next follows the filtered date-descending history.
+    page.evaluate("""() => {
+      db.sales.push(
+        {id:'S-NAV-OLD',date:'2026-01-01T10:00:00.000Z',customer:'عميل قديم',items:[{id:'I1',name:'سلك نحاس',qty:1,price:8}],total:8,paid:8,pay:'نقدي'},
+        {id:'S-NAV-NEW',date:'2026-01-02T10:00:00.000Z',customer:'عميل جديد',items:[{id:'I1',name:'سلك نحاس',qty:2,price:8}],total:16,paid:16,pay:'نقدي'}
+      );
+      db.purchases.push(
+        {id:'P-NAV-OLD',supplierId:'SUP1',date:'2026-01-01T10:00:00.000Z',items:[{id:'I1',name:'سلك نحاس',qty:2,cost:6}],total:12,paid:12,returned:0,pay:'نقدي'},
+        {id:'P-NAV-NEW',supplierId:'SUP1',date:'2026-01-02T10:00:00.000Z',items:[{id:'I1',name:'سلك نحاس',qty:3,cost:6}],total:18,paid:18,returned:0,pay:'نقدي'}
+      );
+      renderSalesHistory(); renderPurchases();
+    }""")
+    page.evaluate("() => openSaleNavigator('S-NAV-NEW')")
+    assert page.locator('#modalTitle').inner_text() == 'فاتورة بيع S-NAV-NEW'
+    assert page.locator('#modalFoot button').filter(has_text='← السابق').is_enabled()
+    assert page.locator('#modalFoot button').filter(has_text='التالي →').is_disabled()
+    page.locator('#modalFoot button').filter(has_text='← السابق').click()
+    assert page.locator('#modalTitle').inner_text() == 'فاتورة بيع S-NAV-OLD'
+    assert page.locator('#modalFoot button').filter(has_text='← السابق').is_disabled()
+    assert page.locator('#modalFoot button').filter(has_text='التالي →').is_enabled()
+    page.locator('#modalFoot button').filter(has_text='التالي →').click()
+    assert page.locator('#modalTitle').inner_text() == 'فاتورة بيع S-NAV-NEW'
+    page.evaluate("() => openPurchaseNavigator('P-NAV-NEW')")
+    assert page.locator('#modalTitle').inner_text() == 'فاتورة شراء P-NAV-NEW'
+    page.locator('#modalFoot button').filter(has_text='← السابق').click()
+    assert page.locator('#modalTitle').inner_text() == 'فاتورة شراء P-NAV-OLD'
+    page.locator('#modalFoot button').filter(has_text='← السابق').is_disabled()
+    page.locator('#modalFoot button').filter(has_text='التالي →').click()
+    assert page.locator('#modalTitle').inner_text() == 'فاتورة شراء P-NAV-NEW'
+    assert page.evaluate("() => db.sales.find(x=>x.id==='S-NAV-OLD').total===8 && db.purchases.find(x=>x.id==='P-NAV-OLD').total===12")
+    print('PASS sales and purchase invoice previous/next navigation without data mutation')
     print('page errors:',errs[:10])
     real_errors=[e for e in errs if not ("Failed to execute 'write' on 'Document'" in e or "Identifier '__seed' has already been declared" in e)]
     if real_errors: raise AssertionError('Browser page errors detected: '+repr(real_errors))
