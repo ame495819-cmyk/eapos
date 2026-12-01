@@ -416,6 +416,33 @@ function openDatabase(filename, backupLimit = 2) {
           }
         }
       }
+      if (key === 'suppliers' && !options.replace) {
+        const keep = new Set(records.filter(Boolean).map(x => String(x.id)));
+        const previous = sql.prepare('SELECT id,payload FROM suppliers').all();
+        for (const row of previous) {
+          if (keep.has(String(row.id))) continue;
+          const supplier = JSON.parse(row.payload), supplierId = String(row.id);
+          const purchases = sql.prepare("SELECT payload FROM purchases WHERE json_extract(payload, '$.supplierId') = ?").all(supplierId).map(x => JSON.parse(x.payload));
+          const invoiceDue = purchases.reduce((sum, purchase) => {
+            const net = Math.max(0, Number(purchase.total || 0) - Number(purchase.returned || 0));
+            return sum + Math.max(0, net - Math.min(net, Math.max(0, Number(purchase.paid || 0))));
+          }, 0);
+          const openingDue = Math.max(0, Number(supplier.openingBalance || 0) - Number(supplier.openingPaid || 0));
+          const credits = sql.prepare("SELECT payload FROM supplier_credits WHERE json_extract(payload, '$.supplierId') = ?").all(supplierId).map(x => JSON.parse(x.payload));
+          const availableCredit = credits.reduce((sum, credit) => sum + Math.max(0, Number(credit.amount || 0) - Number(credit.applied || 0)), 0);
+          if (Math.max(0, invoiceDue + openingDue - availableCredit) > 0.009) {
+            throw new Error('لا يمكن حذف المورد من قاعدة البيانات قبل تسوية كامل المديونية: ' + String(supplier.name || supplierId));
+          }
+          const hasLinkedHistory = purchases.length > 0 ||
+            sql.prepare("SELECT 1 FROM purchase_returns WHERE json_extract(payload, '$.supplierId') = ? LIMIT 1").get(supplierId) ||
+            sql.prepare("SELECT 1 FROM supplier_payments WHERE json_extract(payload, '$.supplierId') = ? LIMIT 1").get(supplierId) ||
+            credits.length > 0 ||
+            Number(supplier.openingBalance || 0) !== 0;
+          if (hasLinkedHistory) {
+            throw new Error('لا يمكن حذف مورد له سجلات سابقة؛ قم بأرشفته بدلًا من حذفه: ' + String(supplier.name || supplierId));
+          }
+        }
+      }
       const h = checksum(encode(records));
       if (collectionHashes[key] !== h) {
         writeCollection(key, records);
@@ -794,7 +821,8 @@ function openDatabase(filename, backupLimit = 2) {
     ensureInitialized();
     if (!purchase || !purchase.id || !purchase.supplierId || !Array.isArray(purchase.items) || !purchase.items.length) throw new Error('بيانات فاتورة الشراء غير مكتملة');
     if (readOne('purchases', purchase.id)) throw new Error('رقم فاتورة الشراء مستخدم بالفعل');
-    if (!sql.prepare('SELECT 1 AS ok FROM suppliers WHERE id=?').get(String(purchase.supplierId))) throw new Error('المورد المحدد غير موجود');
+    const purchaseSupplier = readOne('suppliers', purchase.supplierId);
+    if (!purchaseSupplier || purchaseSupplier.archived) throw new Error('المورد المحدد غير موجود أو مؤرشف');
     const lineTotal = purchase.items.reduce((sum,line) => sum + Number(line.qty) * Number(line.cost), 0);
     if (!Number.isFinite(lineTotal) || lineTotal <= 0) throw new Error('إجمالي الشراء غير مطابق لتفاصيل الأصناف');
     const discountData = calculateDiscount(lineTotal, purchase.discount, purchase.discountPercent, 'فاتورة الشراء');
@@ -1215,7 +1243,8 @@ function openDatabase(filename, backupLimit = 2) {
     ensureInitialized();
     const amount=Number(payment?.amount);
     if(!payment?.id||readOne('supplierPayments',payment.id))throw new Error('رقم الدفعة غير صالح أو مستخدم');
-    if(!sql.prepare('SELECT 1 AS ok FROM suppliers WHERE id=?').get(String(payment.supplierId)))throw new Error('المورد غير موجود');
+    const paymentSupplier = readOne('suppliers', payment.supplierId);
+    if(!paymentSupplier || paymentSupplier.archived)throw new Error('المورد غير موجود أو مؤرشف');
     if(!Number.isFinite(amount)||amount<=0)throw new Error('قيمة الدفعة يجب أن تكون أكبر من صفر');
     let invoices=readParty('purchases',payment.supplierId).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
     if(payment.invoiceId)invoices=invoices.filter(x=>String(x.id)===String(payment.invoiceId));
