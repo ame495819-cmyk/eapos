@@ -153,6 +153,10 @@ try {
   const info = db.info();
   assert.equal(info.integrity, 'ok', 'SQLite quick_check must report ok after the stress workload');
   const totalMs = Object.values(timings).reduce((a, b) => a + b, 0);
+  const memory = process.memoryUsage();
+  const fileBytes = fs.existsSync(file) ? fs.statSync(file).size : 0;
+  const walFile = file + '-wal';
+  const walBytes = fs.existsSync(walFile) ? fs.statSync(walFile).size : 0;
   const result = {
     status: 'PASS',
     scale: { items: ITEM_COUNT, customers: CUSTOMER_COUNT, suppliers: SUPPLIER_COUNT,
@@ -160,6 +164,9 @@ try {
       purchaseReturns: PURCHASE_RETURNS },
     timingsMs: Object.fromEntries(Object.entries(timings).map(([k, v]) => [k, Math.round(v)])),
     totalMeasuredMs: Math.round(totalMs),
+    memoryMb: { rss: Math.round(memory.rss / 1048576), heapUsed: Math.round(memory.heapUsed / 1048576) },
+    databaseFileMb: Number((fileBytes / 1048576).toFixed(2)),
+    walFileMb: Number((walBytes / 1048576).toFixed(2)),
     ledgerChecks: {
       customerDue, supplierDue, cashIn, cashOut, stockQty,
       expectedStockQty, grossSales: round(report.grossSales),
