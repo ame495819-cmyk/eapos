@@ -18,7 +18,7 @@ try {
     purchases: [], suppliers: [], customers: [], salesReturns: [], purchaseReturns: [],
     supplierPayments: [], customerPayments: [], supplierCredits: [], customerCredits: [],
     cashMovements: [], cardTransactions: [], expenses: [], stockMovements: [], stocktakes: [],
-    quotations: [], maintenance: [], technicians: [], auditLog: [], shifts: [], users: [], voidedSales: []
+    quotations: [], maintenance: [], technicians: [], auditLog: [], shifts: [], users: [], voidedSales: [{ id: 'VOID-LINK', saleId: 'VOID-LINK' }]
   });
 
   const baseline = db.loadState().cashMovements.reduce((sum, m) => sum + (m.direction === 'in' ? 1 : -1) * Number(m.amount), 0);
@@ -44,6 +44,9 @@ try {
 
   db.createCashMovement({ id: 'CM-LINKED-SALE', direction: 'in', amount: 10, description: 'تحصيل فاتورة', ref: 'SALE-LINK', date });
   assert.throws(() => db.reverseCashMovement({ id: 'CM-LINKED-SALE', reversalId: 'CM-LINKED-SALE-REV', date }), /مرتبطة بمستند/);
+
+  db.createCashMovement({ id: 'CM-VOIDED-SALE', direction: 'in', amount: 10, description: 'تحصيل فاتورة ملغاة', ref: 'VOID-LINK', date });
+  assert.throws(() => db.reverseCashMovement({ id: 'CM-VOIDED-SALE', reversalId: 'CM-VOIDED-SALE-REV', date }), /مرتبطة بمستند/, 'cash movements linked to voided sales stay protected');
 
   db.createDepartmentTransfer({ id: 'TRANSFER-LINK', fromDeptId: 'E', toDeptId: 'P', amount: 5, date });
   const transferMovement = db.loadState().cashMovements.find(x => x.transferId === 'TRANSFER-LINK');
