@@ -15,11 +15,16 @@ try {
     db.createSale({ id: `BENCH-S-${i}`, date: new Date().toISOString(), customer: 'عميل نقدي', pay: 'نقدي', subtotal: 20, total: 20, paid: 20, items: [{ id: `I${i % 5000}`, qty: 1, price: 20 }] });
   }
   const totalMs = Number(process.hrtime.bigint() - start) / 1e6;
-  const saved = db.loadState().sales.length;
+  const loadStart = process.hrtime.bigint();
+  const loadedState = db.loadState();
+  const loadMs = Number(process.hrtime.bigint() - loadStart) / 1e6;
+  const saved = loadedState.sales.length;
   const maxMs = Number(process.env.EAPOS_BENCH_MAX_MS || 120000);
-  console.log(JSON.stringify({ items: 5000, invoices: count, totalMs: Math.round(totalMs), averageMs: Number((totalMs / count).toFixed(3)), savedInvoices: saved, maxAllowedMs: maxMs }, null, 2));
+  const maxLoadMs = Number(process.env.EAPOS_BENCH_MAX_LOAD_MS || 30000);
+  console.log(JSON.stringify({ items: 5000, invoices: count, insertTotalMs: Math.round(totalMs), averageInsertMs: Number((totalMs / count).toFixed(3)), fullLoadMs: Math.round(loadMs), savedInvoices: saved, maxInsertMs: maxMs, maxFullLoadMs: maxLoadMs }, null, 2));
   if (saved !== count) throw new Error(`Expected ${count} saved invoices, got ${saved}`);
   if (totalMs > maxMs) throw new Error(`Sales benchmark exceeded ${maxMs} ms: ${Math.round(totalMs)} ms`);
+  if (loadMs > maxLoadMs) throw new Error(`Full database load exceeded ${maxLoadMs} ms: ${Math.round(loadMs)} ms`);
 } finally {
   db.close();
   fs.rmSync(directory, { recursive: true, force: true });
