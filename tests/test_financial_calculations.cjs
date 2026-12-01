@@ -337,20 +337,21 @@ const supplierStatementFixture = {
   purchaseReturns: [],
   supplierPayments: [{ id: 'OLD-SP', supplierId: 'OS1', date: '2026-10-15', amount: 30, initial: false }]
 };
+const supplierStatementElements = {
+  supplierLedgerFrom: { value: '2026-11-01' },
+  supplierLedgerTo: { value: '2026-11-30' },
+  supplierStatementTitle: { textContent: '' },
+  supplierStatementRows: { innerHTML: '' },
+  supplierStatement: { style: {} }
+};
 const supplierStatementContext = {
   db: supplierStatementFixture,
-  $: id => ({
-    supplierLedgerFrom: { value: '2026-11-01' },
-    supplierLedgerTo: { value: '2026-11-30' },
-    supplierStatementTitle: { textContent: '' },
-    supplierStatementRows: { innerHTML: '' },
-    supplierStatement: { style: {} }
-  }[id]),
+  $: id => supplierStatementElements[id],
   money: x => String(Number(x||0).toFixed(2)),
   escapeHtml: x => String(x)
 };
 vm.runInNewContext(`${supplierOpeningMatch}; ${supplierStatementMatch}; showSupplierStatement('OS1')`, supplierStatementContext);
-supplierStatementHtml = supplierStatementContext.$('supplierStatementRows').innerHTML;
+supplierStatementHtml = supplierStatementElements.supplierStatementRows.innerHTML;
 assert(supplierStatementHtml.includes('رصيد مرحل من قبل الفترة'), 'supplier statement shows a brought-forward balance when a date range is selected');
 assert(supplierStatementHtml.includes('120.00'), 'supplier brought-forward balance includes opening debt, earlier invoices, and earlier payments');
 
