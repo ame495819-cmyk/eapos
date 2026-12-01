@@ -31,6 +31,8 @@ db.createCustomerPayment({ id: 'CP1', customer: 'عميل آجل', amount: 40, d
    items: [{ id: 'I1', qty: 1, price: 50, unit: 'قطعة', unitFactor: 1 }] });
  db.createSaleReturn({ id: 'SR4B', saleId: 'S4', date: now, total: 500,
    items: [{ id: 'I1', qty: 1, price: 500, unit: 'علبة', unitFactor: 10 }] });
+ assert.throws(() => db.createSaleReturn({ id: 'SR4-AMBIG', saleId: 'S4', date: now, total: 5,
+   items: [{ id: 'I1', qty: 0.1 }] }), /أكثر من سطر مطابق/, 'ambiguous item-only return must not guess between piece and carton');
  assert.throws(() => db.createSaleReturn({ id: 'SR4C', saleId: 'S4', date: now, total: 50,
    items: [{ id: 'I1', qty: 1, price: 50, unit: 'قطعة', unitFactor: 1 }] }), /كمية المرتجع تتجاوز/);
 
