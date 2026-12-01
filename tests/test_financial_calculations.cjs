@@ -200,7 +200,7 @@ assert(!/openShift:|closeShift:|reopenShift:/.test(fs.readFileSync(path.join(__d
 // Cash drawer is continuous: opening balance + cash movements; card is separate.
 const cashIn = s.cashMovements.filter(x => x.direction === 'in').reduce((a, x) => a + Number(x.amount || 0), 0);
 const cashOut = s.cashMovements.filter(x => x.direction === 'out').reduce((a, x) => a + Number(x.amount || 0), 0);
-assert.equal(Number((s.settings.openingCash + cashIn - cashOut).toFixed(2)), 110, 'cash balance arithmetic remains continuous and includes the final cash tender after payment-method reversals');
+assert.equal(Number((s.settings.openingCash + cashIn - cashOut).toFixed(2)), 78, 'cash balance includes supplier payments and remains continuous after tender reversals');
 
 // Purchase edits must reverse and re-apply the moving-average contribution,
 // but only while the item has no later stock movements.
