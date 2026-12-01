@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   windows-tests:
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 35
     steps:
       - name: Checkout
@@ -32,6 +32,8 @@ jobs:
           python -m pip install playwright
           python -m playwright install chromium
       - name: Install Node dependencies
+        env:
+          GYP_MSVS_VERSION: '2022'
         run: npm ci
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
