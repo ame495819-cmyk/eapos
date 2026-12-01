@@ -1239,9 +1239,52 @@ function openDatabase(filename, backupLimit = 2) {
     const sale = state.sales.find(x => x.id === ret?.saleId); if (!sale) throw new Error('الفاتورة الأصلية غير موجودة');
     if (!ret.id || state.salesReturns.some(x => x.id === ret.id)) throw new Error('رقم المرتجع غير صالح أو مستخدم');
     if (!Array.isArray(ret.items) || !ret.items.length || !(Number(ret.total) > 0)) throw new Error('بيانات المرتجع غير مكتملة');
-    // Use the sold unit price, not a client-provided return price.
-    const sourceLines = new Map((sale.items || []).map(line => [String(line.id), line]));
-    const returnQuantities=new Map();
+    // Match each return row to the exact sold unit/price line. An item may
+    // appear more than once in the invoice when sold in different units.
+    const sourceKey = line => [String(line.id), String(line.unit || 'قطعة'),
+      String(Number(line.unitFactor) > 0 ? Number(line.unitFactor) : 1),
+      String(Number(line.price) || 0)].join('|');
+    const sourceLines = new Map();
+    for (const line of sale.items || []) {
+      const key = sourceKey(line), existing = sourceLines.get(key);
+      if (existing) existing.qty += Number(line.qty) || 0;
+      else sourceLines.set(key, { ...line, qty: Number(line.qty) || 0 });
+    }
+    const returnedBySource = new Map();
+    for (const previous of state.salesReturns.filter(r => String(r.saleId) === String(sale.id))) {
+      for (const line of previous.items || []) {
+        const key = sourceKey(line);
+        returnedBySource.set(key, (returnedBySource.get(key) || 0) + Number(line.qty || 0));
+      }
+    }
+    const returnQuantities = new Map();
+    for (const line of ret.items) {
+      const key = sourceKey(line), source = sourceLines.get(key), qty = Number(line.qty);
+      if (!source) throw new Error('الصنف أو وحدة القياس غير موجودة في الفاتورة الأصلية');
+      if (!Number.isFinite(qty) || qty <= 0) throw new Error('كميات المرتجع يجب أن تكون أرقاماً أكبر من صفر');
+      if ((returnedBySource.get(key) || 0) + qty > source.qty + 1e-9) {
+        throw new Error(`كمية المرتجع تتجاوز المتبقي من سطر الفاتورة: ${source.name || line.id}`);
+      }
+      returnedBySource.set(key, (returnedBySource.get(key) || 0) + qty);
+      const factor = Number(source.unitFactor) > 0 ? Number(source.unitFactor) : 1;
+      const baseQty = qty * factor;
+      returnQuantities.set(String(source.id), (returnQuantities.get(String(source.id)) || 0) + baseQty);
+      Object.assign(line, { name: source.name, price: Number(source.price), cost: Number(source.cost) || 0,
+        unit: source.unit || 'قطعة', unitFactor: factor });
+    }
+    const returnTotal = ret.items.reduce((sum, line) => sum + Number(line.qty) * Number(line.price), 0);
+    let discountRatio = 1;
+    if (Number(sale.subtotal) > 0 && Number(sale.discount) > 0) {
+      discountRatio = Number(sale.total) / Number(sale.subtotal);
+    }
+    const effectiveReturnTotal = Number((returnTotal * discountRatio).toFixed(2));
+    if (!Number.isFinite(effectiveReturnTotal) || Math.abs(effectiveReturnTotal - Number(ret.total)) > 0.05) {
+      if (Math.abs(returnTotal - Number(ret.total)) > 0.01) {
+        throw new Error('قيمة المرتجع غير مطابقة لسعر الصنف في الفاتورة الأصلية');
+      }
+    }
+    ret.total = Number(effectiveReturnTotal.toFixed(2));
+    if (!(ret.total > 0)) throw new Error('قيمة المرتجع غير صحيحة');
     for (const line of ret.items) {
       const qty=Number(line.qty);
       if(!sourceLines.has(String(line.id))) throw new Error('الصنف غير موجود في فاتورة البيع الأصلية');
@@ -1266,12 +1309,10 @@ function openDatabase(filename, backupLimit = 2) {
       const already=state.salesReturns.filter(x=>x.saleId===sale.id).flatMap(x=>x.items||[]).filter(x=>String(x.id)===itemId).reduce((n,x)=>n+Number(x.qty||0),0);
       if(!sold || already+qty>Number(sold.qty)) throw new Error(`كمية المرتجع تتجاوز المتاح للصنف: ${sold?.name || itemId}`);
     }
-    for (const line of ret.items) {
-      const item = state.items.find(x => String(x.id) === String(line.id));
-      if (!item) throw new Error(`الصنف غير موجود بالمخزون: ${line.name || line.id}`);
-      const factor = Number(line.unitFactor) > 0 ? Number(line.unitFactor) : 1;
-      const baseQty = Number(line.qty) * factor;
-      const before = Number(item.qty)||0; item.qty = before + baseQty; writeOnePayload('items', item);
+    for (const [itemId, baseQty] of returnQuantities) {
+      const item = state.items.find(x => String(x.id) === itemId);
+      if (!item) throw new Error(`الصنف غير موجود بالمخزون: ${itemId}`);
+      const before = Number(item.qty) || 0; item.qty = before + baseQty; writeOnePayload('items', item);
       const movement = { id:`SM-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, itemId:item.id, itemName:item.name,
         kind:'مرتجع بيع', qty:baseQty, before, after:item.qty, ref:ret.id, date:ret.date || nowIso() };
       state.stockMovements ||= []; state.stockMovements.push(movement); insertOperationalRecord('stockMovements', movement);
