@@ -70,3 +70,10 @@ jobs:
       - name: Test installer upgrade and uninstall data preservation
         shell: pwsh
         run: ./tests/windows_installer_acceptance.ps1
+      - name: Upload protected Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: EaPOS-protected-installer-${{ github.run_number }}
+          path: dist/EaPOS_Setup_*.exe
+          if-no-files-found: error
+          retention-days: 14

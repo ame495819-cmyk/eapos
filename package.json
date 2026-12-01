@@ -1,6 +1,6 @@
 {
   "name": "eapos-windows",
-  "version": "1.4.36",
+  "version": "1.4.37",
   "description": "EaPOS Windows POS application using Electron and SQLite",
   "main": "main.cjs",
   "author": "EaPOS",
