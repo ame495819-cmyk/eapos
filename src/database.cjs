@@ -438,7 +438,9 @@ function openDatabase(filename, backupLimit = 2) {
             return sum + Math.max(0, net - Math.min(net, Math.max(0, Number(sale.paid || 0))));
           }, 0);
           const openingDue = Math.max(0, Number(customer.openingBalance || 0) - Number(customer.openingPaid || 0));
-          if (invoiceDue + openingDue > 0.009) {
+          const customerCredits = sql.prepare("SELECT payload FROM customer_credits WHERE json_extract(payload, '$.customer') = ?").all(name).map(x => JSON.parse(x.payload));
+          const availableCredit = customerCredits.reduce((sum, credit) => sum + Math.max(0, Number(credit.amount || 0) - Number(credit.applied || 0)), 0);
+          if (Math.max(0, invoiceDue + openingDue - availableCredit) > 0.009) {
             throw new Error('لا يمكن حذف العميل من قاعدة البيانات قبل سداد كامل مديونيته: ' + name);
           }
           const hasLinkedHistory = sales.length > 0 ||
@@ -874,7 +876,9 @@ function openDatabase(filename, backupLimit = 2) {
         const net = Math.max(0, Number(sale.total || 0) - Number(sale.returned || 0));
         return sum + Math.max(0, net - Math.min(net, Math.max(0, Number(sale.paid || 0))));
       }, 0);
-      return invoiceDue + openingRemaining(record);
+      const credits = readParty('customerCredits', record?.name || '').reduce((sum, credit) =>
+        sum + Math.max(0, Number(credit.amount || 0) - Number(credit.applied || 0)), 0);
+      return Math.max(0, invoiceDue + openingRemaining(record) - credits);
     }
     if (key === 'suppliers') {
       const purchases = readParty('purchases', record?.id || '');
