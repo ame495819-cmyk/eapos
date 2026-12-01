@@ -1244,7 +1244,9 @@ function openDatabase(filename, backupLimit = 2) {
     // Match each return row to the exact sold unit/price line. Older callers
     // may omit unit, factor, or price when the item appears only once; infer
     // omitted fields only when that still identifies one unambiguous source.
-    const sourceKey = line => [String(line.id), String(line.unit || 'قطعة'),
+    const baseUnitByItem = new Map((state.items || []).map(item => [String(item.id), String(item.baseUnit || 'قطعة')]));
+    const sourceUnit = line => String(line.unit || baseUnitByItem.get(String(line.id)) || 'قطعة');
+    const sourceKey = line => [String(line.id), sourceUnit(line),
       String(Number(line.unitFactor) > 0 ? Number(line.unitFactor) : 1),
       String(Number(line.price) || 0)].join('|');
     const sourceLines = new Map();
@@ -1252,7 +1254,7 @@ function openDatabase(filename, backupLimit = 2) {
     for (const line of sale.items || []) {
       const key = sourceKey(line), existing = sourceLines.get(key);
       if (existing) existing.qty += Number(line.qty) || 0;
-      else sourceLines.set(key, { ...line, key, qty: Number(line.qty) || 0 });
+      else sourceLines.set(key, { ...line, unit: sourceUnit(line), key, qty: Number(line.qty) || 0 });
       const itemKey = String(line.id);
       if (!sourceByItem.has(itemKey)) sourceByItem.set(itemKey, new Set());
       sourceByItem.get(itemKey).add(key);
