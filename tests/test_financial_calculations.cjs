@@ -318,12 +318,12 @@ assert(openingStatement.includes('رصيد سابق (قبل استخدام ال�
 assert(openingStatement.includes('تحصيل من الرصيد السابق'), 'customer statement identifies payment allocated to opening balance');
 assert(openingStatement.includes('رصيد الكشف: <b>70.00</b>'), 'customer opening balance statement reconciles to the remaining opening debt');
 
-const inventoryMatch = [...html.matchAll(/function inventoryValuation\(\)\{[\\s\\S]*?\\n\}/g)].at(-1)?.[0] || '';
+const inventoryMatch = [...html.matchAll(/function inventoryValuation\(\)\{[\s\S]*?\n\}/g)].at(-1)?.[0] || '';
 assert(inventoryMatch.includes('avgCost??x.cost'), 'inventory valuation uses moving-average cost, not the last purchase price');
 const inventoryFixture = { items: [{ id: 'AVG', qty: 8, cost: 30, avgCost: 20, price: 50, archived: false }] };
 const inventoryResult = vm.runInNewContext(`${inventoryMatch}; inventoryValuation()`, { db: inventoryFixture, _n: x => Number(x)||0, $: () => null });
 assert.equal(inventoryResult.cost, 160, 'inventory purchase value uses 8 units at 20 moving-average cost, not 30 last purchase cost');
-const groupMatch = [...html.matchAll(/function _invGroup\(list\)\{[\\s\\S]*?\\n\}/g)].at(-1)?.[0] || '';
+const groupMatch = [...html.matchAll(/function _invGroup\(list\)\{[\s\S]*?\n\}/g)].at(-1)?.[0] || '';
 assert(groupMatch.includes('avgCost??x.cost'), 'category inventory valuation also uses moving-average cost');
 
 console.log('PASS financial calculations, opening-balance statements, average-cost inventory valuation, and historical movement guards');
