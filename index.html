@@ -377,6 +377,13 @@ body{background:var(--bg);color:var(--ink)}
 <script>
 const $=id=>document.getElementById(id), money=n=>(Number(n)||0).toLocaleString((typeof db!=='undefined'&&db.settings?.numberFormat==='latin')?'en-US':'ar-EG',{minimumFractionDigits:2,maximumFractionDigits:2})+' ج.م';
 window.money = money;
+// Shared HTML escaping helper used by all dynamically rendered tables and modals.
+function escapeHtml(value=''){
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  })[ch]);
+}
+window.escapeHtml = escapeHtml;
 // EaPOS Preview Storage v2: IndexedDB for browser testing; production Windows build will use native SQLite.
 const DB_NAME='EaPOSPreviewDB_v5', DB_STORE='app_state', DB_KEY='main', BACKUP_STORE='auto_backups', AUTO_BACKUP_LIMIT=2;
 const DEFAULT_SETTINGS={shopName:'محل الكهرباء',shopPhone:'',shopAddress:'',showShopName:'yes',showShopPhone:'yes',showShopAddress:'yes',appLanguage:'ar',numberFormat:'arabic',receiptWidth:'80mm',labelSize:'50×30 mm',receiptPrinter:'',barcodePrinter:'',labelPrice:'yes',labelShop:'yes',labelCode:'yes',labelName:'yes',customPaperWidth:'',customPaperHeight:'',receiptPhone:'no',receiptCustomer:'yes',receiptPayment:'yes',receiptFooter:'شكرًا لزيارتكم',receiptCopies:1,askBeforeInvoicePrint:'yes',receiptOrientation:'portrait'};
