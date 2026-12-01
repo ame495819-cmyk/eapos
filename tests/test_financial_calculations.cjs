@@ -325,6 +325,34 @@ const inventoryResult = vm.runInNewContext(`${inventoryMatch}; inventoryValuatio
 assert.equal(inventoryResult.cost, 160, 'inventory purchase value uses 8 units at 20 moving-average cost, not 30 last purchase cost');
 const groupMatch = [...html.matchAll(/function _invGroup\(list\)\{[\s\S]*?\n\}/g)].at(-1)?.[0] || '';
 assert(groupMatch.includes('avgCost??x.cost'), 'category inventory valuation also uses moving-average cost');
+const supplierStatementMatch = [...html.matchAll(/function showSupplierStatement\(sid\)\{[\s\S]*?\n\}/g)].at(-1)?.[0] || '';
+const supplierOpeningMatch = [...html.matchAll(/function supplierOpeningEvents\(events,sid,s\)\{[\s\S]*?\n\}/g)].at(-1)?.[0] || '';
+let supplierStatementHtml = '';
+const supplierStatementFixture = {
+  suppliers: [{ id: 'OS1', name: 'مورد رصيد افتتاحي', openingBalance: 50 }],
+  purchases: [
+    { id: 'OLD-P', supplierId: 'OS1', date: '2026-10-01', total: 100, paid: 0 },
+    { id: 'NEW-P', supplierId: 'OS1', date: '2026-11-05', total: 200, paid: 0 }
+  ],
+  purchaseReturns: [],
+  supplierPayments: [{ id: 'OLD-SP', supplierId: 'OS1', date: '2026-10-15', amount: 30, initial: false }]
+};
+const supplierStatementContext = {
+  db: supplierStatementFixture,
+  $: id => ({
+    supplierLedgerFrom: { value: '2026-11-01' },
+    supplierLedgerTo: { value: '2026-11-30' },
+    supplierStatementTitle: { textContent: '' },
+    supplierStatementRows: { innerHTML: '' },
+    supplierStatement: { style: {} }
+  }[id]),
+  money: x => String(Number(x||0).toFixed(2)),
+  escapeHtml: x => String(x)
+};
+vm.runInNewContext(`${supplierOpeningMatch}; ${supplierStatementMatch}; showSupplierStatement('OS1')`, supplierStatementContext);
+supplierStatementHtml = supplierStatementContext.$('supplierStatementRows').innerHTML;
+assert(supplierStatementHtml.includes('رصيد مرحل من قبل الفترة'), 'supplier statement shows a brought-forward balance when a date range is selected');
+assert(supplierStatementHtml.includes('120.00'), 'supplier brought-forward balance includes opening debt, earlier invoices, and earlier payments');
 
 console.log('PASS financial calculations, opening-balance statements, average-cost inventory valuation, and historical movement guards');
 db.close();
