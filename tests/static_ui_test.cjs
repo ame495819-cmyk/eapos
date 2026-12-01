@@ -30,5 +30,6 @@ assert(db.includes('scrypt$')&&db.includes('resetAdminPasswordWithRecovery'),'ha
 assert(preload.includes('recoverAdminPassword')&&!preload.includes('saveMaintenanceRecord')&&!preload.includes('deleteSale:'),'recovery exposed; maintenance and hard-delete IPC removed');
 assert(backups.includes('النسخ الاحتياطي الخارجي يجب أن يكون على قرص غير C')&&!backups.includes('Documents\\EaPOS_Backups'),'external backups are restricted away from C:');
 assert(main.includes('deleteAppDataOnUninstall')===false,'main does not install destructive uninstall hooks');
+assert(main.includes("createExternalBackup('before-exit', true)")&&main.includes('Final external backup failed'),'normal shutdown attempts a verified external backup before closing SQLite');
 assert(recovery.includes('recoverAdminPassword')&&recovery.includes('إعادة تعيين كلمة المرور'),'standalone recovery window');
 console.log('PASS static UI/security/feature contract checks');
