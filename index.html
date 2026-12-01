@@ -1938,7 +1938,8 @@ saveReturn = async function(id){
     const items=[];let returnSubtotal=0;
     for(let i=0;i<sale.items.length;i++){
       const line=sale.items[i],qty=Number($('ret'+i)?.value)||0;
-      const already=db.salesReturns.filter(r=>r.saleId===id).flatMap(r=>r.items||[]).filter(x=>x.id===line.id).reduce((sum,x)=>sum+Number(x.qty||0),0);
+      const sameReturnLine=x=>String(x.id)===String(line.id)&&String(x.unit||'قطعة')===String(line.unit||'قطعة')&&Math.abs((Number(x.unitFactor)||1)-(Number(line.unitFactor)||1))<1e-9&&Math.abs(Number(x.price||0)-Number(line.price||0))<0.001;
+      const already=db.salesReturns.filter(r=>r.saleId===id).flatMap(r=>r.items||[]).filter(sameReturnLine).reduce((sum,x)=>sum+Number(x.qty||0),0);
       const remaining=Math.max(0,Number(line.qty)-already);
       if(qty<0||qty>remaining){toast('كمية المرتجع أكبر من المتبقي للصنف: '+line.name);return;}
       if(!Number.isFinite(qty)){toast('أدخل كمية مرتجع صحيحة');return;}
