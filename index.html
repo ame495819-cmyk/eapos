@@ -4275,13 +4275,13 @@ function supplierOpeningEvents(events,sid,s){
       return normSearch(String(x.id)+' '+name).includes(query)&&dateIn(x.date,isSale?'salesFrom':'purchasesFrom',isSale?'salesTo':'purchasesTo');
     }).slice().sort(byDateDesc);
   };
-  const actionCell=(kind,id)=>'<button class="btn small" onclick="'+(kind==='sale'?'openSaleNavigator':'openPurchaseNavigator')+'('+JSON.stringify(String(id))+')">عرض</button> <button class="btn small" onclick="'+(kind==='sale'?'printSaleById':'printPurchase')+'('+JSON.stringify(String(id))+')">طباعة</button>';
+  const jsArg=id=>JSON.stringify(String(id)).replace(/&/g,'&amp;').replace(/\"/g,'&quot;').replace(/</g,'&lt;');\n  const actionCell=(kind,id)=>'<button class="btn small" onclick="'+(kind==='sale'?'openSaleNavigator':'openPurchaseNavigator')+'('+jsArg(id)+')">عرض</button> <button class="btn small" onclick="'+(kind==='sale'?'printSaleById':'printPurchase')+'('+jsArg(id)+')">طباعة</button>';
   function navFooter(kind,list,index,id){
     const prev=list[index+1],next=list[index-1];
     const fn=kind==='sale'?'openSaleNavigator':'openPurchaseNavigator';
-    return '<button class="btn" '+(prev?'':'disabled')+' onclick="'+fn+'('+JSON.stringify(prev?String(prev.id):'')+')">← السابق</button>'+
+    return '<button class="btn" '+(prev?'':'disabled')+' onclick="'+fn+'('+jsArg(prev?String(prev.id):'')+')">← السابق</button>'+
       '<button class="btn" onclick="closeModal()">إغلاق</button>'+
-      '<button class="btn primary" '+(next?'':'disabled')+' onclick="'+fn+'('+JSON.stringify(next?String(next.id):'')+')">التالي →</button>';
+      '<button class="btn primary" '+(next?'':'disabled')+' onclick="'+fn+'('+jsArg(next?String(next.id):'')+')">التالي →</button>';
   }
   window.openSaleNavigator=function(id){
     const list=navList('sale'),index=list.findIndex(x=>String(x.id)===String(id)),s=(db.sales||[]).find(x=>String(x.id)===String(id));
@@ -4292,7 +4292,7 @@ function supplierOpeningEvents(events,sid,s){
       '<div class="tablewrap"><table><thead><tr><th>البند</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>'+items+'</tbody></table></div>'+
       '<p>الإجمالي: <b>'+money(s.total)+'</b> — المدفوع: <b>'+money(s.paid||0)+'</b> — المتبقي: <b>'+money(Math.max(0,Number(s.total||0)-Number(s.paid||0)-Number(s.returned||0)))+'</b></p>'+
       (ret.length?'<p class="muted">عدد المرتجعات المرتبطة: '+ret.length+'</p>':'');
-    modal('فاتورة بيع '+s.id,body,navFooter('sale',list,index,s.id)+'<button class="btn" onclick="previewReceipt(db.sales.find(x=>String(x.id)==='+JSON.stringify(String(s.id))+'))">معاينة</button><button class="btn primary" onclick="printSaleById('+JSON.stringify(String(s.id))+')">طباعة الفاتورة</button>');
+    modal('فاتورة بيع '+s.id,body,navFooter('sale',list,index,s.id)+'<button class="btn" onclick="previewReceipt(db.sales.find(x=>String(x.id)==='+jsArg(s.id)+'))">معاينة</button><button class="btn primary" onclick="printSaleById('+jsArg(s.id)+')">طباعة الفاتورة</button>');
   };
   window.openPurchaseNavigator=function(id){
     const list=navList('purchase'),index=list.findIndex(x=>String(x.id)===String(id)),p=(db.purchases||[]).find(x=>String(x.id)===String(id));
@@ -4302,7 +4302,7 @@ function supplierOpeningEvents(events,sid,s){
     const body='<p>المورد: <b>'+escapeHtml(supplier?.name||'—')+'</b> — '+new Date(p.date).toLocaleString((db?.settings?.numberFormat==='latin')?'en-US':'ar-EG')+' — '+escapeHtml(p.pay||'')+'</p>'+
       '<div class="tablewrap"><table><thead><tr><th>الصنف</th><th>الكمية</th><th>التكلفة</th><th>الإجمالي</th></tr></thead><tbody>'+items+'</tbody></table></div>'+
       '<p>الإجمالي: <b>'+money(p.total)+'</b> — المدفوع: <b>'+money(p.paid||0)+'</b> — المتبقي: <b>'+money(Math.max(0,Number(p.total||0)-Number(p.paid||0)-Number(p.returned||0)))+'</b></p>';
-    modal('فاتورة شراء '+p.id,body,navFooter('purchase',list,index,p.id)+'<button class="btn primary" onclick="printPurchase('+JSON.stringify(String(p.id))+')">طباعة الفاتورة</button>');
+    modal('فاتورة شراء '+p.id,body,navFooter('purchase',list,index,p.id)+'<button class="btn primary" onclick="printPurchase('+jsArg(p.id)+')">طباعة الفاتورة</button>');
   };
   window.showSaleDetails=window.openSaleNavigator;
   window.showPurchaseDetails=window.openPurchaseNavigator;
