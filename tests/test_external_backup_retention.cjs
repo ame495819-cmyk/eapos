@@ -7,6 +7,25 @@ const backups = require('../src/external-backups.cjs');
 (async () => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'eapos-external-backups-'));
   try {
+    const userDataDirectory = path.join(directory, 'user-data');
+    const installDirectory = path.join(directory, 'install');
+    await assert.rejects(() => backups.setDirectory({
+      directory: path.join(userDataDirectory, 'EaPOS_Backups'),
+      configPath: path.join(directory, 'backup-settings.json'),
+      userDataDirectory, installDirectory
+    }), /خارج مجلد بيانات البرنامج/, 'external backups cannot be placed inside application user data');
+    await assert.rejects(() => backups.setDirectory({
+      directory: path.join(installDirectory, 'Backups'),
+      configPath: path.join(directory, 'backup-settings.json'),
+      userDataDirectory, installDirectory
+    }), /خارج مجلد تثبيت البرنامج/, 'external backups cannot be placed inside the install directory');
+    if (process.platform === 'win32') {
+      await assert.rejects(() => backups.setDirectory({
+        directory: 'C:\\EaPOS_Backups',
+        configPath: path.join(directory, 'backup-settings.json'),
+        userDataDirectory, installDirectory
+      }), /قرص غير C/, 'external backups must not be stored on the system drive');
+    }
     const state = { items: [], sales: [], settings: {}, categories: [] };
     for (let i = 0; i < 4; i++) {
       state.settings.sequence = i;
