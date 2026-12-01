@@ -295,7 +295,16 @@ function openDatabase(filename, backupLimit = 2) {
       seen.add(id);
       if (!existing.has(id)) {
         if (key === 'purchases' || key === 'supplierPayments') {
-          const supplier = readOne('suppliers', record.supplierId);
+          // A full-state bootstrap may contain a new supplier and its first purchase
+          // together. The supplier collection is persisted later in this loop, so
+          // accept that incoming supplier only when no persisted supplier exists.
+          // Persisted archived suppliers remain authoritative and cannot be bypassed
+          // by a stale renderer snapshot that marks them active.
+          const persistedSupplier = readOne('suppliers', record.supplierId);
+          const incomingSupplier = !persistedSupplier
+            ? (state.suppliers || []).find(x => String(x.id) === String(record.supplierId))
+            : null;
+          const supplier = persistedSupplier || incomingSupplier;
           if (!supplier || supplier.archived) throw new Error('المورد المحدد غير موجود أو مؤرشف');
         }
         if (['sales','customerPayments','customerCredits','heldSales'].includes(key)) {
