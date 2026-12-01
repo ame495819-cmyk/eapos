@@ -5,5 +5,8 @@
     "enableNodeCliInspectArguments": false,
     "enableEmbeddedAsarIntegrityValidation": true,
     "onlyLoadAppFromAsar": true
-  }
+  },
+  "asarUnpack": [
+    "**/*.node"
+  ]
 }
