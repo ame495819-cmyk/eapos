@@ -111,9 +111,10 @@ assert.equal(itemResult.action, 'archived');
 assert.equal(db.loadState().items.find(x => x.id === 'I1').archived, true);
 
 // A used unit name cannot be changed or deleted because old documents retain it.
-db.upsertRecord('measurementUnits', { id: 'U1', name: 'قطعة', isActive: true });
+const pieceUnit = db.loadState().measurementUnits.find(x => x.name === 'قطعة');
+db.upsertRecord('measurementUnits', { ...pieceUnit, isActive: true });
 const unitState = db.loadState();
-unitState.measurementUnits = [{ id: 'U1', name: 'قطعة', isActive: true }];
+unitState.measurementUnits = [{ ...pieceUnit, isActive: true }];
 db.saveState(unitState);
 const renamedUnitState = db.loadState();
 renamedUnitState.measurementUnits[0].name = 'وحدة بديلة';
