@@ -631,6 +631,27 @@ function openDatabase(filename, backupLimit = 2) {
       return !!(row && JSON.parse(row.payload || '{}').allowNegativeStock === true);
     } catch (_) { return false; }
   };
+  // Resolve every transaction unit against the item's saved unit definition.
+  // A renderer-supplied conversion factor is never authoritative.
+  const resolveItemUnit = (item, line) => {
+    const baseName = String(item.baseUnit || 'قطعة').trim();
+    const requestedName = String(line.unit || baseName).trim();
+    const units = [{ name: baseName, factor: 1 }, ...(Array.isArray(item.units) ? item.units : [])
+      .filter(unit => unit && String(unit.name || '').trim())
+      .map(unit => ({ name: String(unit.name).trim(), factor: Number(unit.factor) }))];
+    const selected = units.find(unit => unit.name.toLowerCase() === requestedName.toLowerCase());
+    if (!selected || !Number.isFinite(selected.factor) || selected.factor <= 0) {
+      throw new Error(`وحدة القياس غير معرفة للصنف: ${item.name} — ${requestedName}`);
+    }
+    if (line.unitFactor !== undefined && line.unitFactor !== null && line.unitFactor !== '') {
+      const supplied = Number(line.unitFactor);
+      if (!Number.isFinite(supplied) || supplied <= 0 || Math.abs(supplied - selected.factor) > 1e-9) {
+        throw new Error(`معامل تحويل وحدة القياس غير مطابق لتعريف الصنف: ${item.name} — ${requestedName}`);
+      }
+    }
+    return { name: selected.name, factor: selected.factor };
+  };
+
   const createSale = sale => sql.transaction(() => {
     assertOpenWorkday(sale?.date);
     if (!sql.prepare('SELECT 1 AS ok FROM app_state WHERE id=1').get()) throw new Error('قاعدة البيانات غير مهيأة');
@@ -668,9 +689,10 @@ function openDatabase(filename, backupLimit = 2) {
       const row=getItem.get(String(line.id));
       const item=row ? JSON.parse(row.payload) : null;
       if(!item||item.archived)throw new Error(`الصنف غير متاح للبيع: ${line.name||line.id}`);
-      const factor = Number(line.unitFactor) > 0 ? Number(line.unitFactor) : 1;
+      const resolvedUnit = resolveItemUnit(item, line);
+      const factor = resolvedUnit.factor;
       const baseQty = qty * factor;
-      line.unit = line.unit || item.baseUnit || 'قطعة';
+      line.unit = resolvedUnit.name;
       line.unitFactor = factor;
       line.name=item.name; line.cost=(Number(item.avgCost ?? item.cost)||0)*factor;
       const existing = quantities.get(String(line.id));
@@ -792,12 +814,14 @@ function openDatabase(filename, backupLimit = 2) {
     const getItem = sql.prepare('SELECT payload FROM items WHERE id=?');
     const seen = new Set();
     for (const line of purchase.items) {
-      const qty=Number(line.qty), cost=Number(line.cost), factor=Number(line.unitFactor)>0?Number(line.unitFactor):1, row=getItem.get(String(line.id));
+      const qty=Number(line.qty), cost=Number(line.cost), row=getItem.get(String(line.id));
       const item=row?JSON.parse(row.payload):null;
       if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(cost) || cost < 0) throw new Error('كميات أو تكاليف الأصناف المشتراة يجب أن تكون أرقاماً أكبر من صفر');
       if (!item || item.archived) throw new Error(`الصنف غير متاح للشراء: ${line.name||line.id}`);
       if (seen.has(String(line.id))) throw new Error('الصنف مكرر داخل الفاتورة؛ اجمع الكمية في سطر واحد');
-      seen.add(String(line.id)); line.name=item.name; line.unit=line.unit||item.baseUnit||'قطعة'; line.unitFactor=factor;
+      seen.add(String(line.id));
+      const resolvedUnit = resolveItemUnit(item, line), factor = resolvedUnit.factor;
+      line.name=item.name; line.unit=resolvedUnit.name; line.unitFactor=factor;
       const baseQty=qty*factor, baseCost=(cost/factor)*purchaseCostRatio;
       const before=Number(item.qty)||0;
       const currentCost = Number(item.avgCost ?? item.cost) || 0;
