@@ -10,6 +10,7 @@ const pro=fs.readFileSync(path.join(root,'eapos-pro-update.js'),'utf8');
 const recovery=fs.readFileSync(path.join(root,'recovery.html'),'utf8');
 assert(html.includes('data-page="quotations"')&&html.includes('id="quotations"'),'quotation page/navigation');
 assert(html.includes("upsertRecord('quotations'")&&html.includes('convertQuotationToSale'),'quote save and convert workflow');
+assert(html.includes('window.renderUsers=function')&&html.includes('window.openUserModal=function')&&html.includes('canManageSettings'),'user management UI and existing settings permission remain available');
 assert(!html.includes('id="maintenance"')&&!html.includes('data-page="maintenance"'),'maintenance page and navigation removed');
 assert(!html.includes('eaposShowSavedCredentials')&&!html.includes('نسيت بيانات الدخول؟ عرضها'),'forgot-password action removed from login');
 assert(html.includes('cart[${i}].price=Math.max(0,Number(this.value)||0)'),'sale line price editable');
