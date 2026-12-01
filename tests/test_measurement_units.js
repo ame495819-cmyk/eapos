@@ -31,6 +31,8 @@ assert.throws(()=>db.deleteMeasurementUnit(idOf('متر')),/مستخدمة/);
 assert.throws(()=>db.deleteMeasurementUnit(idOf('لفة')),/مستخدمة/);
 // delete unit used in a sale line must be rejected
 db.upsertRecord('measurementUnits',{id:'MU-S1',name:'حزمة'});
+const wireForSale = db.loadState().items.find(x => x.id === 'WIRE');
+db.upsertRecord('items', { ...wireForSale, units: [...(wireForSale.units || []), { name: 'حزمة', factor: 1 }] });
 db.createSale({id:'S-MU-1',date:new Date().toISOString(),customer:'عميل نقدي',pay:'نقدي',subtotal:9,total:9,paid:9,items:[{id:'WIRE',name:'سلك',qty:1,price:9,cost:0,unit:'حزمة',unitFactor:1}]});
 assert.throws(()=>db.deleteMeasurementUnit('MU-S1'),/مستخدمة/);
 // legacy units preserved and seeded on reopen
