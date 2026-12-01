@@ -34,7 +34,7 @@ $('issue').addEventListener('click',async()=>{
   message('تم إنشاء الترخيص بنجاح.\nالعميل: '+r.customer+'\nالنوع: '+(r.type==='trial'?'تجريبي ('+r.days+' يوم)':'دائم')+'\nتم حفظ الملف ونسخ المفتاح إلى الحافظة.\n'+r.file,'success');
   await refresh();
 });
-$('copy').addEventListener('click',async()=>{await navigator.clipboard.writeText($('token').value);message('تم نسخ مفتاح التفعيل.','success');});
+$('copy').addEventListener('click',async()=>{await window.eaposLicense.copy($('token').value);message('تم نسخ مفتاح التفعيل.','success');});
 $('openFolder').addEventListener('click',()=>window.eaposLicense.openFolder());
 $('machine').addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase().replace(/\s/g,'');});
 refresh();
