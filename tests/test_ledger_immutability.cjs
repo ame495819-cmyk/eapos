@@ -34,6 +34,12 @@ db.createCustomerPayment({ id: 'CP1', customer: 'عميل آجل', amount: 40, d
  assert.throws(() => db.createSaleReturn({ id: 'SR4C', saleId: 'S4', date: now, total: 50,
    items: [{ id: 'I1', qty: 1, price: 50, unit: 'قطعة', unitFactor: 1 }] }), /كمية المرتجع تتجاوز/);
 
+ // A stocktake must contain one physical count per item; duplicate rows would
+ // otherwise create contradictory consecutive stock movements.
+ assert.throws(() => db.createStocktake({ id: 'ST-DUP', date: now, quantities: [
+   { itemId: 'I1', qty: 20 }, { itemId: 'I1', qty: 25 }
+ ] }), /الصنف مكرر/);
+
 const snap = () => { const s = db.loadState(); const r = db.getDetailedProfitReport({ period: 'all' });
   const cash = s.cashMovements.reduce((n, m) => n + (m.direction === 'in' ? 1 : -1) * Number(m.amount), 0);
   return { returns: s.salesReturns.length, ret: s.salesReturns[0].total, pays: s.customerPayments.length, pay: s.customerPayments[0].amount,
