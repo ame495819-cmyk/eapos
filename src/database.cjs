@@ -329,6 +329,33 @@ function openDatabase(filename, backupLimit = 2) {
       // The units dictionary must never be wiped by a state object that does not carry it.
       if (key === 'measurementUnits' && !Array.isArray(state[key])) continue;
       let records = Array.isArray(state[key]) ? state[key] : [];
+      if (!options.replace && (key === 'customers' || key === 'suppliers')) {
+        const existing = new Map(sql.prepare(`SELECT id,payload FROM ${COLLECTIONS[key]}`).all()
+          .map(row => [String(row.id), JSON.parse(row.payload)]));
+        for (const record of records) {
+          if (!record?.archived) continue;
+          const previous = existing.get(String(record.id));
+          if (previous?.archived) continue;
+          const candidate = { ...record, openingPaid: Number(previous?.openingPaid || 0) };
+          const due = partyOutstandingBalance(key, candidate);
+          if (due > 0.009) throw new Error(key === 'customers'
+            ? 'لا يمكن أرشفة العميل قبل سداد كامل المديونية: ' + String(record.name || '')
+            : 'لا يمكن أرشفة المورد قبل تسوية كامل المديونية: ' + String(record.name || record.id));
+        }
+      }
+      if (!options.replace && key === 'quotations') {
+        const existing = new Map(sql.prepare('SELECT id,payload FROM quotations').all()
+          .map(row => [String(row.id), JSON.parse(row.payload)]));
+        for (const record of records) {
+          if (!record?.customer) continue;
+          const previous = existing.get(String(record.id));
+          const changedCustomer = !previous || normName(previous.customer) !== normName(record.customer);
+          const incomingCustomer = (state.customers || []).find(x => normName(x.name) === normName(record.customer));
+          if (changedCustomer && (incomingCustomer?.archived || findCustomerRecord(record.customer)?.archived)) {
+            throw new Error('العميل مؤرشف؛ أعد تفعيله قبل إنشاء عرض سعر جديد');
+          }
+        }
+      }
       if (!options.replace && key === 'items') {
         const existingRows = sql.prepare('SELECT id,payload FROM items').all();
         if (existingRows.length || hadSavedState) {
