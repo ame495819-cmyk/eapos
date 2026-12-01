@@ -83,6 +83,14 @@ db.upsertRecord('measurementUnits', { id: 'U1', name: 'قطعة', isActive: true
 const unitState = db.loadState();
 unitState.measurementUnits = [{ id: 'U1', name: 'قطعة', isActive: true }];
 db.saveState(unitState);
+const renamedUnitState = db.loadState();
+renamedUnitState.measurementUnits[0].name = 'وحدة بديلة';
+db.saveState(renamedUnitState);
+assert.equal(db.loadState().measurementUnits.find(x => x.id === 'U1').name, 'قطعة', 'full-state save cannot rename a referenced unit');
+const removedUnitState = db.loadState();
+removedUnitState.measurementUnits = [];
+db.saveState(removedUnitState);
+assert.ok(db.loadState().measurementUnits.some(x => x.id === 'U1'), 'full-state save cannot delete a referenced unit');
 assert.throws(() => db.upsertRecord('measurementUnits', { id: 'U1', name: 'وحدة جديدة', isActive: true }), /لا يمكن تغيير اسم وحدة مستخدمة/);
 assert.throws(() => db.deleteMeasurementUnit('U1'), /لا يمكن حذف وحدة مستخدمة/);
 
