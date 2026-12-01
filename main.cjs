@@ -208,7 +208,7 @@ function isChannelAllowed(channel, args) {
   if(channel.startsWith('eapos:sale-')) return !!p.canSell;
   if(channel.startsWith('eapos:purchase-')||channel.startsWith('eapos:supplier-payment')) return !!p.canPurchase;
   if(channel==='eapos:profit-report-get') return user.role === 'admin';
-  if(channel.startsWith('eapos:expense-')||channel==='eapos:cash-movement-create'||channel==='eapos:cash-count-create'||channel==='eapos:card-transaction-create') return !!p.canManageExpenses;
+  if(channel.startsWith('eapos:expense-')||channel==='eapos:cash-movement-create'||channel==='eapos:cash-movement-reverse'||channel==='eapos:cash-count-create'||channel==='eapos:card-transaction-create') return !!p.canManageExpenses;
   if(channel==='eapos:stock-adjust'||channel==='eapos:stocktake-create'||channel==='eapos:category-delete') return !!p.canManageItems;
   if(channel==='eapos:item-remove') return !!p.canManageItems;
   if(channel==='eapos:customer-payment-create'||channel==='eapos:open-whatsapp') return !!p.canSell;
@@ -373,6 +373,7 @@ function registerIpc() {
   handle('eapos:expense-update', expense => db.updateExpense(expense));
   handle('eapos:expense-void', id => db.voidExpense(id));
   handle('eapos:cash-movement-create', movement => db.createCashMovement(movement));
+  handle('eapos:cash-movement-reverse', input => db.reverseCashMovement(input));
   handle('eapos:cash-count-create', record => db.createCashCount(record));
   handle('eapos:department-transfer-create', transfer => { if (authenticatedUser?.role !== 'admin') throw new Error('تحويلات خزائن الأقسام للمدير فقط'); return db.createDepartmentTransfer(transfer); });
   handle('eapos:department-opening-update', input => { if (authenticatedUser?.role !== 'admin') throw new Error('تعديل الأرصدة الافتتاحية للمدير فقط'); return db.updateDepartmentOpening(input); });
