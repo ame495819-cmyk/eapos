@@ -1630,37 +1630,25 @@ const _rcb=renderCashbox;renderCashbox=function(){_rcb();const tb=$('cashRows');
  [...tb.rows].forEach((r,idx)=>{if(r.cells.length<5||r.querySelector('.invcell'))return;
   const m=f[idx]||{};
   const inv=cashInvoice(r.cells[4].textContent.trim());
-  r.insertAdjacentHTML('beforeend',`<td class="invcell">${inv?`<a href="#" onclick="showSaleDetails('${inv}');return false">${inv}</a>`:'—'}</td><td class="cashactcell"><button class="btn small" type="button" onclick="openEditCashMovement('${m.id||''}')">تعديل</button> <button class="btn small red" type="button" onclick="deleteCashMovement('${m.id||''}')">حذف</button></td>`)});
+  r.insertAdjacentHTML('beforeend',`<td class="invcell">${inv?`<a href="#" onclick="showSaleDetails('${inv}');return false">${inv}</a>`:'—'}</td><td class="cashactcell">${m.reversesId?'<span class="tag">حركة عكس</span>':(db.cashMovements||[]).some(x=>String(x.reversesId||'')===String(m.id))?'<span class="tag">تم عكسها</span>':`<button class="btn small red" type="button" onclick="reverseCashMovement('${m.id||''}')">عكس الحركة</button>`}</td>`)});
 };
-function deleteCashMovement(id){
+async function reverseCashMovement(id){
   const m=(db.cashMovements||[]).find(x=>String(x.id)===String(id));
   if(!m)return toast('حركة الخزنة غير موجودة');
-  const desc=m.description||m.ref||'حركة نقدية',amt=typeof money==='function'?money(m.amount):m.amount+' ج.م';
-  if(!confirm(`هل أنت متأكد من حذف حركة الخزنة رقم (${m.id})؟\nالبيان: ${desc}\nالمبلغ: ${amt}\nسيتم حذفها نهائياً وتحديث رصيد الخزنة.`))return;
-  db.cashMovements=(db.cashMovements||[]).filter(x=>String(x.id)!==String(id));
-  persist();
-  if(typeof renderCashbox==='function')renderCashbox();
-  if(typeof renderAll==='function')renderAll();
-  toast('تم حذف حركة الخزنة وتحديث الرصيد بنجاح');
+  if(!confirm(`سيتم إضافة حركة عكسية بقيمة ${money(m.amount)} مع الاحتفاظ بالحركة الأصلية. هل تريد المتابعة؟`))return;
+  try{
+    await window.eaposNative.reverseCashMovement({id:String(id),reversalId:'CM-REV-'+Date.now()+'-'+Math.floor(Math.random()*100000),date:new Date().toISOString()});
+    if(window.eaposNative?.loadState)db=normalizeDatabase(await window.eaposNative.loadState());
+    if(typeof renderCashbox==='function')renderCashbox();if(typeof renderAll==='function')renderAll();
+    toast('تم عكس الحركة دون حذف السجل الأصلي');
+  }catch(error){
+    try{if(window.eaposNative?.loadState)db=normalizeDatabase(await window.eaposNative.loadState());}catch{}
+    toast('تعذر عكس حركة الخزنة: '+error.message);
+  }
 }
-function openEditCashMovement(id){
-  const m=(db.cashMovements||[]).find(x=>String(x.id)===String(id));
-  if(!m)return toast('حركة الخزنة غير موجودة');
-  const d=m.date?String(m.date).slice(0,10):new Date().toISOString().slice(0,10);
-  modal('تعديل حركة الخزنة',`<div class="formgrid"><div class="field span2"><label>البيان / الوصف *</label><input id="editCmDesc" value="${escapeHtml(m.description||'')}"></div><div class="field"><label>المبلغ *</label><input id="editCmAmount" type="number" step="any" min="0" value="${m.amount||0}"></div><div class="field"><label>النوع *</label><select id="editCmDirection"><option value="in" ${m.direction==='in'?'selected':''}>مقبوضات (تحصيل / توريد)</option><option value="out" ${m.direction==='out'?'selected':''}>مدفوعات (صرف)</option></select></div><div class="field span2"><label>التاريخ *</label><input id="editCmDate" type="date" value="${d}"></div></div>`,`<button class="btn" type="button" onclick="closeModal()">إلغاء</button><button class="btn primary" type="button" onclick="saveEditCashMovement('${id}')">حفظ التعديل</button>`);
-}
-function saveEditCashMovement(id){
-  const m=(db.cashMovements||[]).find(x=>String(x.id)===String(id));
-  if(!m)return toast('حركة الخزنة غير موجودة');
-  const desc=$('editCmDesc')?.value?.trim(),amount=Number($('editCmAmount')?.value),direction=$('editCmDirection')?.value,date=$('editCmDate')?.value;
-  if(!desc||!Number.isFinite(amount)||amount<=0||!date||!['in','out'].includes(direction))return toast('يرجى ملء جميع الحقول بمبلغ صحيح');
-  m.description=desc;m.amount=amount;m.direction=direction;m.date=new Date(date+'T12:00:00').toISOString();
-  persist();
-  closeModal();
-  if(typeof renderCashbox==='function')renderCashbox();
-  if(typeof renderAll==='function')renderAll();
-  toast('تم تعديل حركة الخزنة وتحديث الرصيد بنجاح');
-}
+function deleteCashMovement(id){return reverseCashMovement(id);}
+function openEditCashMovement(){toast('حركات الخزنة سجلات مالية ثابتة؛ اعكس الحركة ثم سجّل الحركة الصحيحة');}
+function saveEditCashMovement(){toast('حركات الخزنة لا تُعدّل مباشرة؛ اعكس الحركة ثم سجّل الحركة الصحيحة');}
 function maintStatement(id){const x=db.maintenance.find(a=>a.id===id);if(x)showCustomerStatement(x.customer||'')}
 const _omj=openMaintJob;openMaintJob=function(id){_omj(id);const f=$('modalFoot');if(f&&$('modalBack').classList.contains('show'))f.insertAdjacentHTML('beforeend',`<button class="btn" onclick="maintStatement('${id}')">كشف حساب العميل</button>`)};
 function ensureMaintProfit(){const m=$('maintenance');if(!m||$('maintProfitPanel'))return;
