@@ -33,7 +33,11 @@ jobs:
           python -m playwright install chromium
       - name: Install Node dependencies
         run: npm ci
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
       - name: Run complete automated suite
         run: npm run test:all
+      - name: Run large inventory sales performance smoke test
+        run: npm run bench:sales -- 1000
       - name: Verify Windows DPAPI license storage
         run: node tests/license_dpapi_test.cjs
