@@ -541,20 +541,18 @@ function openDatabase(filename, backupLimit = 2) {
       removeDbFiles(tmpPath);
       throw error;
     }
-    // Legacy JSON recovery rows (full copies of the data inside the database) are
-    // redundant once a verified file copy exists; drop them and reclaim the space.
+    // Legacy JSON recovery rows are redundant after a verified SQLite file
+    // backup exists. Remove them only after the new file has passed verification.
     try {
-      const legacyBytes = sql.prepare('SELECT COALESCE(SUM(length(payload)),0) AS n FROM auto_backups').get().n;
-      if (legacyBytes > 5 * 1024 * 1024) { sql.exec('DELETE FROM auto_backups'); sql.exec('VACUUM'); }
+      sql.exec('DELETE FROM auto_backups');
+      sql.exec('VACUUM');
     } catch (error) { console.warn('Legacy backup cleanup skipped:', error.message); }
-    // Rotate only after the new copy is verified and in place.
-    const isResetCopy = x => /-before-reset\.sqlite$/.test(x.name);
-    const resetCopies = listBackupFiles().filter(isResetCopy);
-    for (const old of resetCopies.slice(backupLimit)) removeDbFiles(old.full);
-    // Keep only the newest verified local recovery points. Rotate after the
-    // replacement has passed quick_check and row-count verification.
-    const rotating = listBackupFiles().filter(x => !isResetCopy(x));
-    const keep = new Set(rotating.slice(0, backupLimit).map(x => x.id)); if (protectId != null) keep.add(protectId);
+    // Keep the newest two verified local recovery points across all reasons
+    // (scheduled, reset, restore, exit). A restore source may be protected for
+    // the duration of that operation even if it is older than the newest two.
+    const rotating = listBackupFiles();
+    const keep = new Set(rotating.slice(0, backupLimit).map(x => x.id));
+    if (protectId != null) keep.add(protectId);
     for (const old of rotating) if (!keep.has(old.id)) removeDbFiles(old.full);
     return { created: true, createdAt: new Date(lastBackupId).toISOString(), reason: String(reason || 'scheduled'), file: finalPath };
   };
