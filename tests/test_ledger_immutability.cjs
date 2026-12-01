@@ -147,5 +147,25 @@ assert.equal(db.loadState().auditLog.filter(e => e.action === 'ledger_overwrite_
 const restored = db.loadState(); restored.salesReturns = []; restored.customerPayments = [];
 db.replaceState(restored);
 assert.equal(db.loadState().salesReturns.length, 0); assert.equal(db.loadState().customerPayments.length, 0);
+
+// Physical count and manual quantity adjustment change quantity/value-on-hand
+// through immutable movement rows, but retain the moving-average unit cost.
+db.upsertRecord('items', { id: 'I-STOCK-VALUE', name: 'صنف قيمة المخزون', qty: 10, cost: 25, avgCost: 25, price: 60, code: '00000991', baseUnit: 'قطعة' });
+db.createStocktake({ id: 'ST-VALUE', date: now, quantities: [{ itemId: 'I-STOCK-VALUE', qty: 8 }] });
+let stockValueItem = db.getItemRecord('I-STOCK-VALUE');
+assert.equal(stockValueItem.qty, 8);
+assert.equal(stockValueItem.avgCost, 25, 'stocktake preserves the average unit cost');
+let stockValueMoves = db.loadState().stockMovements.filter(m => m.ref === 'ST-VALUE');
+assert.equal(stockValueMoves.length, 1);
+assert.deepEqual({ qty: stockValueMoves[0].qty, before: stockValueMoves[0].before, after: stockValueMoves[0].after }, { qty: -2, before: 10, after: 8 });
+assert.equal(Number((stockValueItem.qty * stockValueItem.avgCost).toFixed(2)), 200, 'stock valuation follows counted quantity times moving-average cost');
+db.adjustStock({ itemId: 'I-STOCK-VALUE', qty: 12, ref: 'ADJ-VALUE' });
+stockValueItem = db.getItemRecord('I-STOCK-VALUE');
+assert.equal(stockValueItem.qty, 12);
+assert.equal(stockValueItem.avgCost, 25, 'quantity adjustment does not invent a new acquisition cost');
+stockValueMoves = db.loadState().stockMovements.filter(m => m.ref === 'ADJ-VALUE');
+assert.equal(stockValueMoves.length, 1);
+assert.deepEqual({ qty: stockValueMoves[0].qty, before: stockValueMoves[0].before, after: stockValueMoves[0].after }, { qty: 4, before: 8, after: 12 });
+
 db.close();
 console.log('PASS recorded returns, collections and cash/card movements are immutable through routine saves');
