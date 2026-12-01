@@ -352,7 +352,7 @@ const supplierStatementFixture = {
   purchaseReturns: [],
   supplierPayments: [
     { id: 'OLD-SP', supplierId: 'OS1', date: '2026-10-15', amount: 30, allocations: [{ invoiceId: 'OLD-P', amount: 30 }], initial: false },
-    { id: 'OPEN-SP', supplierId: 'OS1', date: '2026-10-20', amount: 10, allocations: [{ invoiceId: 'OPENING', amount: 10 }], initial: false }
+    { id: 'OPEN-SP', supplierId: 'OS1', date: '2026-11-10', amount: 10, allocations: [{ invoiceId: 'OPENING', amount: 10 }], initial: false }
   ]
 };
 const supplierStatementElements = {
@@ -371,7 +371,7 @@ const supplierStatementContext = {
 vm.runInNewContext(`${supplierOpeningMatch}; ${supplierStatementMatch}; showSupplierStatement('OS1')`, supplierStatementContext);
 supplierStatementHtml = supplierStatementElements.supplierStatementRows.innerHTML;
 assert(supplierStatementHtml.includes('رصيد مرحل من قبل الفترة'), 'supplier statement shows a brought-forward balance when a date range is selected');
-assert(supplierStatementHtml.includes('110.00'), 'supplier brought-forward balance includes opening debt, opening collections, earlier invoices, and earlier payments');
+assert(supplierStatementHtml.includes('120.00'), 'supplier brought-forward balance includes opening debt, opening collections, earlier invoices, and earlier payments');
 assert(supplierStatementHtml.includes('تحصيل من الرصيد السابق'), 'supplier statement identifies collections allocated to opening balance');
 const supplierBalanceMatch = [...html.matchAll(/function supplierBalance\(sid\)\{[\s\S]*?\n\}/g)].at(-1)?.[0] || '';
 const supplierBalanceFixture = {
