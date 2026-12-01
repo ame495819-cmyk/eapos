@@ -187,8 +187,17 @@ assert.equal(mixedReturn.refundAmount, 15, 'mixed sale return refunds only the a
 assert.equal(mixedReturn.creditRestored, 5, 'mixed sale return restores the advance-funded part');
 assert.equal(mixedReturn.cashRefundAmount, 10, 'mixed sale return refunds the later cash collection only');
 assert.equal(advanceState.cashMovements.reduce((n,m)=>n+(m.direction==='in'?1:-1)*Number(m.amount||0),0), cashBeforeMixedReturn - 10, 'mixed return cashbox outflow equals cash-funded refund only');
-const creditBalanceHelper = [...html.matchAll(/function customerDueByName\(name\)\{[^\n]*\}/g)].at(-1)?.[0] || '';
+const creditBalanceHelper = [...html.matchAll(/function customerDueByName\(name\)\{[\s\S]*?\n\}/g)].at(-1)?.[0] || '';
 assert(creditBalanceHelper.includes('Number(x.amount||0)-Number(x.applied||0)'), 'customer balance helper subtracts only the remaining unused advance');
+const customerDueFixture = {
+  sales: [{ customer: 'عميل اختبار', total: 100, returned: 0, paid: 20 }],
+  customers: [{ name: 'عميل اختبار', openingBalance: 50, openingPaid: 10 }],
+  customerCredits: [{ customer: 'عميل اختبار', amount: 30, applied: 15 }]
+};
+const customerDueResult = vm.runInNewContext(`${creditBalanceHelper}; customerDueByName('عميل اختبار')`, {
+  db: customerDueFixture, normSearch: value => String(value || '').trim().toLowerCase()
+});
+assert.equal(customerDueResult.due, 105, 'customer due nets only the unused advance after invoice and opening-balance collections');
 // Deleting a purchase must never clamp stock to zero and conceal a negative inventory reversal.
 db.createPurchase({ id: 'P-LOW-STOCK', supplierId: 'SUP1', date: now, pay: 'آجل', paid: 0, items: [{ id: 'I1', qty: 2, cost: 10 }] });
 db.adjustStock({ itemId: 'I1', qty: 1, ref: 'TEST-LOW-STOCK' });
