@@ -2752,6 +2752,7 @@
     const hasHistory = (db.sales || []).some(x => normSearch(x.customer) === normSearch(name)) ||
       (db.customerPayments || []).some(x => normSearch(x.customer) === normSearch(name)) ||
       (db.customerCredits || []).some(x => normSearch(x.customer) === normSearch(name)) ||
+      (db.maintenance || []).some(x => normSearch(x.customer) === normSearch(name)) ||
       (db.quotations || []).some(x => normSearch(x.customer) === normSearch(name)) ||
       Number(customer.openingBalance || 0) !== 0;
     if (hasHistory) {
