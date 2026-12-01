@@ -35,10 +35,10 @@ db.upsertRecord('items',{id:'I2',name:'جديد',cost:1,price:2,qty:3,baseUnit:'
 assert.strictEqual(db.loadState().items.length,1);
 // persists across reopen
 const db2=openDatabase(f,2);assert.strictEqual(db2.loadState().sales.length,0);
-// the pre-reset safety copy must survive normal rotation
+// reset and scheduled backups share one strict two-file retention limit
 for(let i=0;i<4;i++)db2.createBackup('hourly');
-const bdir=fs.readdirSync(dir,{recursive:true}).filter(n=>/before-reset\.sqlite$/.test(String(n)));
-assert(bdir.length>=1,'before-reset backup survives rotation');
+const retained=fs.readdirSync(dir,{recursive:true}).filter(n=>/\.sqlite$/.test(String(n))&&/eapos-\d{13}/.test(String(n)));
+assert.strictEqual(retained.length,2,'reset and scheduled backups share the newest-two retention policy');
 console.log('PASS data reset (scopes, stock zeroing, safety backup, units kept, reopen)');
 // retention: many same-day copies collapse to the newest 2
 {
