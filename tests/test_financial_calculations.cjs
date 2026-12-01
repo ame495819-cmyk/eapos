@@ -85,8 +85,8 @@ tenderState = db.loadState();
 assert.equal(tenderState.cashMovements.reduce((n,m)=>n+(m.direction==='in'?1:-1)*Number(m.amount||0),0), cashBeforeTenderSwitch + 40, 'credit-to-cash switch creates one cash receipt');
 
 // Updating an invoice must preserve the same moving-average cost basis and unit conversion as creation.
-const itemForEdit = db.getItemRecord('I1'); itemForEdit.avgCost = 15; db.upsertRecord('items', itemForEdit);
-const s2 = { id: 'S2', date: now, customer: 'عميل نقدي', pay: 'نقدي', items: [{ id: 'I1', qty: 1, price: 100, unit: 'علبة', unitFactor: 2 }], total: 100, paid: 100 };
+db.upsertRecord('items', { id: 'I-EDIT', name: 'صنف اختبار تعديل الفاتورة', qty: 10, cost: 10, avgCost: 15, price: 100, code: '00000089', baseUnit: 'قطعة', units: [{ name: 'علبة', factor: 2 }] });
+const s2 = { id: 'S2', date: now, customer: 'عميل نقدي', pay: 'نقدي', items: [{ id: 'I-EDIT', qty: 1, price: 100, unit: 'علبة', unitFactor: 2 }], total: 100, paid: 100 };
 db.createSale(s2);
 s2.items[0].price = 110;
 s2.total = 110;
@@ -94,6 +94,7 @@ db.updateSale(s2);
 s = db.loadState();
 assert.equal(s.sales.find(x => x.id === 'S2').items[0].cost, 30, 'edited sale cost must use avgCost multiplied by unit factor');
 assert.equal(s.sales.find(x => x.id === 'S2').items[0].unitFactor, 2);
+assert.equal(db.getItemRecord('I-EDIT').qty, 8, 'editing sale preserves base-unit stock deduction');
 const invalidSaleUpdate = JSON.parse(JSON.stringify(s.sales.find(x => x.id === 'S2'))); invalidSaleUpdate.pay = 'شيك';
 assert.throws(() => db.updateSale(invalidSaleUpdate), /طريقة دفع فاتورة البيع غير صحيحة/);
 const invalidDiscountUpdate = JSON.parse(JSON.stringify(s.sales.find(x => x.id === 'S2'))); invalidDiscountUpdate.discount = 9999;
