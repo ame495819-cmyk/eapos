@@ -16,8 +16,10 @@ try {
   }
   const totalMs = Number(process.hrtime.bigint() - start) / 1e6;
   const saved = db.loadState().sales.length;
-  console.log(JSON.stringify({ items: 5000, invoices: count, totalMs: Math.round(totalMs), averageMs: Number((totalMs / count).toFixed(3)), savedInvoices: saved }, null, 2));
+  const maxMs = Number(process.env.EAPOS_BENCH_MAX_MS || 120000);
+  console.log(JSON.stringify({ items: 5000, invoices: count, totalMs: Math.round(totalMs), averageMs: Number((totalMs / count).toFixed(3)), savedInvoices: saved, maxAllowedMs: maxMs }, null, 2));
   if (saved !== count) throw new Error(`Expected ${count} saved invoices, got ${saved}`);
+  if (totalMs > maxMs) throw new Error(`Sales benchmark exceeded ${maxMs} ms: ${Math.round(totalMs)} ms`);
 } finally {
   db.close();
   fs.rmSync(directory, { recursive: true, force: true });
