@@ -170,5 +170,18 @@ stockValueMoves = db.loadState().stockMovements.filter(m => m.ref === 'ADJ-VALUE
 assert.equal(stockValueMoves.length, 1);
 assert.deepEqual({ qty: stockValueMoves[0].qty, before: stockValueMoves[0].before, after: stockValueMoves[0].after }, { qty: 4, before: 8, after: 12 });
 
+// Supplier deletion follows the same debt/history safeguards as customers.
+db.createSupplierPayment({ id: 'SP-SUPPLIER-FULL', supplierId: 'SU1', amount: 10, date: now });
+let supplierState = db.loadState();
+assert.equal(supplierState.purchases.find(x => x.id === 'P1').paid, 10, 'supplier debt is fully settled before archive');
+supplierState.suppliers.find(x => x.id === 'SU1').archived = true;
+db.saveState(supplierState);
+assert.equal(db.loadState().suppliers.find(x => x.id === 'SU1').archived, true, 'supplier can be archived without deleting linked history');
+const removedSupplier = db.loadState();
+removedSupplier.suppliers = removedSupplier.suppliers.filter(x => x.id !== 'SU1');
+assert.throws(() => db.saveState(removedSupplier), /لا يمكن حذف مورد له سجلات سابقة.*أرشفته/, 'a supplier with historical invoices/payments cannot be deleted even after settlement');
+assert.throws(() => db.createPurchase({ id: 'P-ARCHIVED-SUPPLIER', supplierId: 'SU1', date: now, pay: 'آجل', paid: 0, total: 10, items: [{ id: 'I1', qty: 1, cost: 10 }] }), /المورد المحدد غير موجود أو مؤرشف/);
+assert.throws(() => db.createSupplierPayment({ id: 'SP-ARCHIVED-SUPPLIER', supplierId: 'SU1', amount: 1, date: now }), /المورد غير موجود أو مؤرشف/);
+
 db.close();
 console.log('PASS recorded returns, collections and cash/card movements are immutable through routine saves');
