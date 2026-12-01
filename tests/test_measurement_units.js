@@ -4,7 +4,7 @@ process.env.EAPOS_USE_NODE_SQLITE='1';
 const {openDatabase}=require(path.resolve(__dirname,'..','src','database.cjs'));
 const f=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'eapos-mu-')),'db.sqlite');
 const db=openDatabase(f,2);
-const base={settings:{},items:[{id:'WIRE',name:'سلك',cost:0,price:0,qty:50,baseUnit:'متر',units:[{name:'لفة',factor:100,price:900,cost:700}]}],categories:[],customers:[],suppliers:[],sales:[],salesReturns:[],purchases:[],purchaseReturns:[],customerPayments:[],expenses:[],cashMovements:[],stockMovements:[],maintenance:[],technicians:[],stocktakes:[],supplierPayments:[],cardTransactions:[],auditLog:[],shifts:[],users:[],customerCredits:[],supplierCredits:[]};
+const base={settings:{},items:[{id:'WIRE',name:'سلك',cost:0,price:0,qty:50,baseUnit:'متر',units:[{name:'لفة',factor:100,price:900,cost:700},{name:'حزمة',factor:1}]}],categories:[],customers:[],suppliers:[],sales:[],salesReturns:[],purchases:[],purchaseReturns:[],customerPayments:[],expenses:[],cashMovements:[],stockMovements:[],maintenance:[],technicians:[],stocktakes:[],supplierPayments:[],cardTransactions:[],auditLog:[],shifts:[],users:[],customerCredits:[],supplierCredits:[]};
 db.saveState(base);
 let st=db.loadState();
 const names=st.measurementUnits.map(u=>u.name);
