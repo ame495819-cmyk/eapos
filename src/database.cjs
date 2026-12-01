@@ -551,8 +551,12 @@ function openDatabase(filename, backupLimit = 2) {
     // (scheduled, reset, restore, exit). A restore source may be protected for
     // the duration of that operation even if it is older than the newest two.
     const rotating = listBackupFiles();
-    const keep = new Set(rotating.slice(0, backupLimit).map(x => x.id));
-    if (protectId != null) keep.add(protectId);
+    const keep = new Set();
+    if (protectId != null && rotating.some(x => x.id === protectId)) keep.add(protectId);
+    for (const candidate of rotating) {
+      if (keep.size >= backupLimit) break;
+      keep.add(candidate.id);
+    }
     for (const old of rotating) if (!keep.has(old.id)) removeDbFiles(old.full);
     return { created: true, createdAt: new Date(lastBackupId).toISOString(), reason: String(reason || 'scheduled'), file: finalPath };
   };
