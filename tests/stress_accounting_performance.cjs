@@ -31,15 +31,15 @@ const round = n => Math.round((n + Number.EPSILON) * 100) / 100;
 
 try {
   const items = Array.from({ length: ITEM_COUNT }, (_, i) => ({
-    id: \`ST-I-\${i + 1}\`, name: \`صنف ضغط \${i + 1}\`,
+    id: `ST-I-${i + 1}`, name: `صنف ضغط ${i + 1}`,
     code: String(i + 1).padStart(8, '0'), qty: 10000,
     cost: 5, avgCost: 5, price: 20, baseUnit: 'قطعة', units: []
   }));
   const customers = Array.from({ length: CUSTOMER_COUNT }, (_, i) => ({
-    id: \`ST-C-\${i + 1}\`, name: \`عميل ضغط \${i + 1}\`, phone: \`0100000\${String(i + 1).padStart(4, '0')}\`
+    id: `ST-C-${i + 1}`, name: `عميل ضغط ${i + 1}`, phone: `0100000${String(i + 1).padStart(4, '0')}`
   }));
   const suppliers = Array.from({ length: SUPPLIER_COUNT }, (_, i) => ({
-    id: \`ST-S-\${i + 1}\`, name: \`مورد ضغط \${i + 1}\`
+    id: `ST-S-${i + 1}`, name: `مورد ضغط ${i + 1}`
   }));
 
   timed('seedDatabaseMs', () => db.saveState({
@@ -56,7 +56,7 @@ try {
       const customer = customers[i % CUSTOMER_COUNT].name;
       const itemId = items[i % ITEM_COUNT].id;
       db.createSale({
-        id: \`ST-SALE-\${i + 1}\`, date: now, customer, pay: 'آجل',
+        id: `ST-SALE-${i + 1}`, date: now, customer, pay: 'آجل',
         subtotal: 20, discount: 0, total: 20, paid: 0,
         items: [{ id: itemId, qty: 1, price: 20 }]
       });
@@ -68,7 +68,7 @@ try {
       const supplierId = suppliers[i % SUPPLIER_COUNT].id;
       const itemId = items[i % ITEM_COUNT].id;
       db.createPurchase({
-        id: \`ST-PUR-\${i + 1}\`, date: now, supplierId, pay: 'آجل',
+        id: `ST-PUR-${i + 1}`, date: now, supplierId, pay: 'آجل',
         subtotal: 10, discount: 0, total: 10, paid: 0,
         items: [{ id: itemId, qty: 2, cost: 5 }]
       });
@@ -78,7 +78,7 @@ try {
   timed('saleReturnsMs', () => {
     for (let i = 0; i < SALE_RETURNS; i++) {
       db.createSaleReturn({
-        id: \`ST-SR-\${i + 1}\`, saleId: \`ST-SALE-\${i + 1}\`,
+        id: `ST-SR-${i + 1}`, saleId: `ST-SALE-${i + 1}`,
         date: now, total: 20,
         items: [{ id: items[(i) % ITEM_COUNT].id, qty: 1 }]
       });
@@ -89,7 +89,7 @@ try {
   timed('purchaseReturnsMs', () => {
     for (let i = 0; i < PURCHASE_RETURNS; i++) {
       db.createPurchaseReturn({
-        id: \`ST-PR-\${i + 1}\`, purchaseId: \`ST-PUR-\${i + 1}\`,
+        id: `ST-PR-${i + 1}`, purchaseId: `ST-PUR-${i + 1}`,
         date: now, total: 5,
         items: [{ id: items[(i) % ITEM_COUNT].id, qty: 1 }]
       });
@@ -100,7 +100,7 @@ try {
   timed('customerCollectionsMs', () => {
     for (let i = 0; i < CUSTOMER_COUNT; i++) {
       db.createCustomerPayment({
-        id: \`ST-CP-\${i + 1}\`, customer: customers[i].name, amount: 10, date: now
+        id: `ST-CP-${i + 1}`, customer: customers[i].name, amount: 10, date: now
       });
     }
   });
@@ -109,7 +109,7 @@ try {
   timed('supplierPaymentsMs', () => {
     for (let i = 0; i < SUPPLIER_COUNT; i++) {
       db.createSupplierPayment({
-        id: \`ST-SP-\${i + 1}\`, supplierId: suppliers[i].id, amount: 5, date: now
+        id: `ST-SP-${i + 1}`, supplierId: suppliers[i].id, amount: 5, date: now
       });
     }
   });
@@ -118,7 +118,7 @@ try {
   timed('indexedItemLookupsMs', () => {
     for (let i = 0; i < 1000; i++) {
       const found = db.getItemRecord(items[(i * 17) % ITEM_COUNT].id);
-      assert.ok(found, \`item lookup \${i} must resolve\`);
+      assert.ok(found, `item lookup ${i} must resolve`);
     }
   });
 
