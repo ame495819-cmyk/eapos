@@ -1388,7 +1388,9 @@ function openDatabase(filename, backupLimit = 2) {
       'SELECT 1 FROM purchase_return_lines WHERE item_id=? LIMIT 1',
       'SELECT 1 FROM maintenance_parts WHERE item_id=? LIMIT 1',
       "SELECT 1 FROM stock_movements WHERE json_extract(payload, '$.itemId') = ? LIMIT 1",
-      "SELECT 1 FROM voided_sales, json_each(voided_sales.payload, '$.items') AS j WHERE json_extract(j.value, '$.id') = ? LIMIT 1"
+      "SELECT 1 FROM voided_sales, json_each(voided_sales.payload, '$.items') AS j WHERE json_extract(j.value, '$.id') = ? LIMIT 1",
+      "SELECT 1 FROM quotations, json_each(quotations.payload, '$.items') AS j WHERE json_extract(j.value, '$.id') = ? LIMIT 1",
+      "SELECT 1 FROM held_sales, json_each(held_sales.payload, '$.items') AS j WHERE json_extract(j.value, '$.id') = ? LIMIT 1"
     ].some(q => sql.prepare(q).get(iid));
     const qty = Number(item.qty) || 0;
     if (!used && qty === 0) {
@@ -1958,16 +1960,44 @@ function openDatabase(filename, backupLimit = 2) {
       else if (String(previous.name || '') !== String(record.name || '')) addAudit(state, 'category_renamed', { id: record.id, oldName: previous.name, newName: record.name });
     }
     if (key === 'items' && previous) {
+      // Generic item editing is for descriptive/master data only. Stock and
+      // purchase-cost changes must go through their dedicated transactions.
+      const attemptedStockChange = Number(previous.qty || 0) !== Number(record.qty || 0);
+      const attemptedCostChange = Number(previous.cost || 0) !== Number(record.cost ?? previous.cost ?? 0)
+        || Number(previous.avgCost || 0) !== Number(record.avgCost ?? previous.avgCost ?? 0);
+      if (attemptedStockChange || attemptedCostChange) {
+        addAudit(state, 'item_master_stock_edit_blocked', {
+          itemId: record.id, stockChangeAttempted: attemptedStockChange, costChangeAttempted: attemptedCostChange
+        });
+      }
+      record.qty = Number(previous.qty || 0);
+      record.cost = previous.cost;
+      record.avgCost = previous.avgCost;
+      const oldUnits = canonical({ baseUnit: previous.baseUnit || '', units: previous.units || [] });
+      const nextUnits = canonical({ baseUnit: record.baseUnit || '', units: record.units || [] });
+      if (oldUnits !== nextUnits) {
+        const itemId = String(record.id);
+        const hasHistory = [
+          'SELECT 1 FROM sale_lines WHERE item_id=? LIMIT 1',
+          'SELECT 1 FROM purchase_lines WHERE item_id=? LIMIT 1',
+          'SELECT 1 FROM sales_return_lines WHERE item_id=? LIMIT 1',
+          'SELECT 1 FROM purchase_return_lines WHERE item_id=? LIMIT 1',
+          'SELECT 1 FROM maintenance_parts WHERE item_id=? LIMIT 1',
+          "SELECT 1 FROM stock_movements WHERE json_extract(payload, '$.itemId')=? LIMIT 1",
+          "SELECT 1 FROM quotations, json_each(quotations.payload, '$.items') j WHERE json_extract(j.value, '$.id')=? LIMIT 1",
+          "SELECT 1 FROM held_sales, json_each(held_sales.payload, '$.items') j WHERE json_extract(j.value, '$.id')=? LIMIT 1"
+        ].some(query => sql.prepare(query).get(itemId));
+        if (hasHistory || Number(previous.qty || 0) !== 0) {
+          record.baseUnit = previous.baseUnit;
+          record.units = previous.units;
+          addAudit(state, 'item_unit_conversion_edit_blocked', { itemId });
+        }
+      }
       if (Number(previous.price || 0) !== Number(record.price || 0)) addAudit(state, 'item_price_updated', { itemId: record.id, oldPrice: previous.price, newPrice: record.price });
-      if (Number(previous.cost || 0) !== Number(record.cost || 0) || Number(previous.avgCost || 0) !== Number(record.avgCost || 0)) addAudit(state, 'item_cost_updated', { itemId: record.id, oldCost: previous.cost, newCost: record.cost, oldAverageCost: previous.avgCost, newAverageCost: record.avgCost });
     } else if (key === 'items' && Number(record.qty || 0) > 0) {
       addAudit(state, 'item_opening_stock', { itemId: record.id, qty: record.qty, cost: record.cost });
     }
     if(key==='items'){
-      if (previous) {
-        if (record.cost === undefined || record.cost === null) record.cost = previous.cost;
-        if (record.avgCost === undefined || record.avgCost === null) record.avgCost = previous.avgCost;
-      }
       const quantity=Number(record.qty);
       if(!Number.isFinite(quantity)||quantity<0)throw new Error('رصيد الصنف يجب أن يكون رقمًا غير سالب');
       if(!String(record.name||'').trim())throw new Error('اسم الصنف مطلوب');
@@ -2023,6 +2053,26 @@ function openDatabase(filename, backupLimit = 2) {
       record.name=String(record.name).trim();
       const duplicate=state.measurementUnits.some(x=>String(x.id)!==String(record.id)&&String(x.name||'').trim().toLowerCase()===record.name.toLowerCase());
       if(duplicate)throw new Error('وحدة القياس موجودة بالفعل');
+      if (previous && String(previous.name || '').trim().toLowerCase() !== record.name.toLowerCase()) {
+        const oldName = String(previous.name || '').trim().toLowerCase();
+        const used = sql.prepare(`SELECT 1 FROM items
+          WHERE lower(trim(coalesce(json_extract(payload, '$.baseUnit'), ''))) = ?
+             OR EXISTS (SELECT 1 FROM json_each(items.payload, '$.units') u
+                        WHERE lower(trim(coalesce(json_extract(u.value, '$.name'), ''))) = ?)
+          LIMIT 1`).get(oldName, oldName)
+          || Object.values(LINE_TABLES).some(table => sql.prepare(`SELECT 1 FROM ${table}
+            WHERE lower(trim(coalesce(json_extract(payload, '$.unit'), ''))) = ?
+               OR lower(trim(coalesce(json_extract(payload, '$.unitName'), ''))) = ? LIMIT 1`).get(oldName, oldName))
+          || sql.prepare(`SELECT 1 FROM maintenance_parts WHERE lower(trim(coalesce(json_extract(payload, '$.unit'), ''))) = ?
+            OR lower(trim(coalesce(json_extract(payload, '$.unitName'), ''))) = ? LIMIT 1`).get(oldName, oldName)
+          || sql.prepare(`SELECT 1 FROM quotations, json_each(quotations.payload, '$.items') j
+            WHERE lower(trim(coalesce(json_extract(j.value, '$.unit'), ''))) = ?
+               OR lower(trim(coalesce(json_extract(j.value, '$.unitName'), ''))) = ? LIMIT 1`).get(oldName, oldName)
+          || sql.prepare(`SELECT 1 FROM held_sales, json_each(held_sales.payload, '$.items') j
+            WHERE lower(trim(coalesce(json_extract(j.value, '$.unit'), ''))) = ?
+               OR lower(trim(coalesce(json_extract(j.value, '$.unitName'), ''))) = ? LIMIT 1`).get(oldName, oldName);
+        if (used) throw new Error('لا يمكن تغيير اسم وحدة مستخدمة في أصناف أو مستندات سابقة');
+      }
       record.isActive=record.isActive!==false;
     }
     if(key==='technicians'&&!['name','phone','address','fault','date'].some(field=>String(record[field]||'').trim()))throw new Error('أدخل بيانًا واحدًا على الأقل عن الشغل الخارجي');
@@ -2032,12 +2082,6 @@ function openDatabase(filename, backupLimit = 2) {
       if(state.technicians.some(x=>String(x.id)!==String(record.id)&&String(x.saleId||'')===saleId))throw new Error('فاتورة الخامات مرتبطة بالفعل بشغلانة أخرى');
     }
     if(index>=0) state[key][index]=record; else state[key].push(record);
-    if(key==='items' && previous && Number(previous.qty||0)!==Number(record.qty||0)){
-      const before=Number(previous.qty)||0,after=Number(record.qty)||0;
-      const movement={id:`SM-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,itemId:record.id,itemName:record.name,kind:'تعديل بيانات الصنف',qty:after-before,before,after,ref:record.id,date:nowIso()};
-      state.stockMovements ||= [];state.stockMovements.push(movement);insertOperationalRecord('stockMovements',movement);
-      addAudit(state,'item_quantity_changed',{itemId:record.id,before,after,diff:after-before});
-    }
     const table=COLLECTIONS[key];
     sql.prepare(`DELETE FROM ${table} WHERE id=?`).run(String(record.id));
     if(LINE_TABLES[key]) sql.prepare(`DELETE FROM ${LINE_TABLES[key]} WHERE ${LINE_PARENT[key]}=?`).run(String(record.id));
@@ -2306,8 +2350,18 @@ function openDatabase(filename, backupLimit = 2) {
          OR lower(trim(coalesce(json_extract(j.value, '$.unitName'), ''))) = ?
       LIMIT 1
     `).get(normalized, normalized);
+    const usedInMaintenance = sql.prepare(`
+      SELECT 1 FROM maintenance_parts
+      WHERE lower(trim(coalesce(json_extract(payload, '$.unit'), ''))) = ?
+         OR lower(trim(coalesce(json_extract(payload, '$.unitName'), ''))) = ? LIMIT 1
+    `).get(normalized, normalized);
+    const usedInQuotesOrHeld = ['quotations', 'held_sales'].some(table => sql.prepare(`
+      SELECT 1 FROM ${table}, json_each(${table}.payload, '$.items') j
+      WHERE lower(trim(coalesce(json_extract(j.value, '$.unit'), ''))) = ?
+         OR lower(trim(coalesce(json_extract(j.value, '$.unitName'), ''))) = ? LIMIT 1
+    `).get(normalized, normalized));
 
-    if (usedInItems || usedInLines || usedInVoided) {
+    if (usedInItems || usedInLines || usedInVoided || usedInMaintenance || usedInQuotesOrHeld) {
       throw new Error('لا يمكن حذف وحدة مستخدمة في أصناف أو فواتير سابقة');
     }
 
