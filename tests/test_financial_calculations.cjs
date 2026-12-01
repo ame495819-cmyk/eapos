@@ -12,7 +12,7 @@ const db = openDatabase(file, 2);
 const now = new Date().toISOString();
 const state = {
   settings: { openingCash: 100 },
-  items: [{ id: 'I1', name: 'صنف اختبار', qty: 10, cost: 10, avgCost: 10, price: 60, code: '00000001', baseUnit: 'قطعة' }],
+  items: [{ id: 'I1', name: 'صنف اختبار', qty: 10, cost: 10, avgCost: 10, price: 60, code: '00000001', baseUnit: 'قطعة', units: [{ name: 'علبة', factor: 2 }] }],
   categories: [], suppliers: [{ id: 'SUP1', name: 'مورد اختبار' }], customers: [],
   sales: [], purchases: [], salesReturns: [], purchaseReturns: [], supplierPayments: [], customerPayments: [],
   supplierCredits: [], customerCredits: [], cashMovements: [], cardTransactions: [], stockMovements: [],
