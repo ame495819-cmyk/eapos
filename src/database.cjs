@@ -2194,6 +2194,19 @@ function openDatabase(filename, backupLimit = 2) {
     const state=loadState(); if(!state) throw new Error('قاعدة البيانات غير مهيأة');
     state[key] ||= []; const index=state[key].findIndex(x=>String(x.id)===String(record.id));
     const previous=index>=0?state[key][index]:null;
+    if ((key === 'customers' || key === 'suppliers') && record.archived && !previous?.archived) {
+      const candidate = { ...record, openingPaid: Number(previous?.openingPaid || 0) };
+      const due = partyOutstandingBalance(key, candidate);
+      if (due > 0.009) throw new Error(key === 'customers'
+        ? 'لا يمكن أرشفة العميل قبل سداد كامل المديونية: ' + String(record.name || '')
+        : 'لا يمكن أرشفة المورد قبل تسوية كامل المديونية: ' + String(record.name || record.id));
+    }
+    if (key === 'quotations' && record.customer) {
+      const changedCustomer = !previous || normName(previous.customer) !== normName(record.customer);
+      if (changedCustomer && findCustomerRecord(record.customer)?.archived) {
+        throw new Error('العميل مؤرشف؛ أعد تفعيله قبل إنشاء عرض سعر جديد');
+      }
+    }
     if (key === 'customers' && previous && String(previous.name||'').trim() !== String(record.name||'').trim()) {
       const oldName=String(previous.name||'').trim();
       const linkedSales=sql.prepare("SELECT payload FROM sales WHERE json_extract(payload, '$.customer') = ?").all(oldName).map(x=>JSON.parse(x.payload));
