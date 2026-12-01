@@ -43,6 +43,8 @@ jobs:
         run: npx electron --no-sandbox tests/electron_sqlite_smoke.cjs
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
+      - name: Fail on high or critical dependency advisories
+        run: npm audit --audit-level=high
       - name: Report all dependency advisories
         shell: pwsh
         run: |
