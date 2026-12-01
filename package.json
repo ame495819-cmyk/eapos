@@ -23,6 +23,7 @@
     "bench:sales": "node tests/bench_sales.cjs",
     "dist:protected": "node scripts/build-protected.cjs",
     "license:tool": "node tools/license-tool.cjs",
+    "license:gui": "electron tools/license-gui/main.cjs",
     "test:protected": "node tests/protected_build_tests.cjs"
   },
   "dependencies": {
