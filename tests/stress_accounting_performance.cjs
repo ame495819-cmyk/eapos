@@ -147,6 +147,7 @@ try {
   assert.equal(round(report.netSales), (SALES_COUNT - SALE_RETURNS) * 20, 'net sales must equal gross less returns');
 
   const info = db.info();
+  assert.equal(info.integrity, 'ok', 'SQLite quick_check must report ok after the stress workload');
   const totalMs = Object.values(timings).reduce((a, b) => a + b, 0);
   const result = {
     status: 'PASS',
