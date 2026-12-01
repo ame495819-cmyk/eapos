@@ -105,7 +105,8 @@ async function main() {
   fs.writeFileSync(path.join(stage, integrity.MANIFEST), JSON.stringify(integrity.signManifest(integrity.buildManifest(stage), privateKeyPem)));
   console.log('5/5 بناء المثبّت (تثبيت الاعتماديات قد ياخد عدة دقايق)…');
   run('npm', ['ci'], stage);
-  run('npm', ['run', 'rebuild:native'], stage);
+  // better-sqlite3 13 ships N-API prebuilds, so it does not need
+  // an Electron-ABI rebuild before packaging.
   run('npx', ['electron-builder', '--win', 'nsis', `-c.directories.output=${path.join(ROOT, 'dist')}`], stage);
   if (!keepStage) fs.rmSync(stage, { recursive: true, force: true });
   console.log('\nتم. المثبّت المحمي داخل مجلد dist. جرّبه على جهاز نظيف قبل تسليمه.');
