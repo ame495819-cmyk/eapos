@@ -608,8 +608,10 @@ function openDatabase(filename, backupLimit = 2) {
     // Legacy JSON recovery rows are redundant after a verified SQLite file
     // backup exists. Remove them only after the new file has passed verification.
     try {
+      // Deleted legacy snapshots release pages for SQLite to reuse. Avoid a
+      // full VACUUM here: compacting a large live database after every backup
+      // can block resets and scheduled backups for many seconds.
       sql.exec('DELETE FROM auto_backups');
-      sql.exec('VACUUM');
     } catch (error) { console.warn('Legacy backup cleanup skipped:', error.message); }
     // Keep the newest two verified local recovery points across all reasons
     // (scheduled, reset, restore, exit). A restore source may be protected for
