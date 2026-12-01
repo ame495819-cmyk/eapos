@@ -2332,8 +2332,14 @@ function openDatabase(filename, backupLimit = 2) {
     assertOpenWorkday(record?.date);
     const state=loadState();if(!state)throw new Error('قاعدة البيانات غير مهيأة');
     if(!record?.id||state.stocktakes.some(x=>x.id===record.id)||!Array.isArray(record.quantities))throw new Error('بيانات الجرد غير مكتملة أو رقم الجرد مستخدم');
-    const diffs=[];
-    for(const row of record.quantities){const item=state.items.find(x=>String(x.id)===String(row.itemId));const qty=Number(row.qty);if(!item||item.archived)throw new Error('الجرد يحتوي على صنف غير نشط');if(!Number.isFinite(qty)||qty<0)throw new Error('كميات الجرد يجب أن تكون أرقامًا غير سالبة');}
+    const diffs=[], seenItems=new Set();
+    for(const row of record.quantities){
+      const itemId=String(row.itemId), item=state.items.find(x=>String(x.id)===itemId), qty=Number(row.qty);
+      if(seenItems.has(itemId))throw new Error('الصنف مكرر في مستند الجرد؛ يجب تسجيل رصيد واحد لكل صنف');
+      seenItems.add(itemId);
+      if(!item||item.archived)throw new Error('الجرد يحتوي على صنف غير نشط');
+      if(!Number.isFinite(qty)||qty<0)throw new Error('كميات الجرد يجب أن تكون أرقامًا غير سالبة');
+    }
     for(const row of record.quantities){const item=state.items.find(x=>String(x.id)===String(row.itemId)),before=Number(item.qty)||0,qty=Number(row.qty);if(qty===before)continue;item.qty=qty;writeOnePayload('items',item);const movement={id:`SM-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,itemId:item.id,itemName:item.name,kind:'جرد',qty:qty-before,before,after:qty,ref:record.id,date:record.date||nowIso()};state.stockMovements.push(movement);insertOperationalRecord('stockMovements',movement);diffs.push({name:item.name,old:before,new:qty,diff:qty-before});}
     record.diffs=diffs;delete record.quantities;state.stocktakes.push(record);insertOperationalRecord('stocktakes',record);addAudit(state,'stocktake_completed',{id:record.id,changedItems:diffs.length,diffs});storeSnapshot(state);return state;
   })();
