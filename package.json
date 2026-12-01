@@ -23,7 +23,8 @@
     "bench:sales": "node tests/bench_sales.cjs",
     "dist:protected": "node scripts/build-protected.cjs",
     "license:tool": "node tools/license-tool.cjs",
-    "test:protected": "node tests/protected_build_tests.cjs"
+    "test:protected": "node tests/protected_build_tests.cjs",
+    "test:edge-cases": "node tests/test_accounting_edge_cases.cjs"
   },
   "dependencies": {
     "better-sqlite3": "13.2.0",
