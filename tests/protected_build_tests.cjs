@@ -21,6 +21,9 @@ const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'eapos-stage-'));
   B.writeProtectedPackageJson(stage, root);
   const pkg = JSON.parse(fs.readFileSync(path.join(stage, 'package.json'), 'utf8'));
   assert.equal(pkg.eaposProtected, true);
+  const stagedLock = JSON.parse(fs.readFileSync(path.join(stage, 'package-lock.json'), 'utf8'));
+  assert.equal(pkg.devDependencies['javascript-obfuscator'], stagedLock.packages[''].devDependencies['javascript-obfuscator'],
+    'protected build manifest must remain synchronized with package-lock for npm ci');
   assert.equal(pkg.build.electronFuses.runAsNode, false);
   assert.equal(pkg.build.electronFuses.enableEmbeddedAsarIntegrityValidation, true);
   assert.ok(pkg.build.files.includes('integrity.json') && pkg.build.files.includes('print-designer.js'));
