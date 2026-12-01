@@ -87,8 +87,12 @@ assert.throws(() => db.updateSale(invalidDiscountUpdate), /لا يمكن أن ي
 const p1 = { id: 'P1', supplierId: 'SUP1', date: now, pay: 'نقدي', paid: 90, total: 90, discount: 10, discountPercent: 0, items: [{ id: 'I1', qty: 5, cost: 20 }] };
 db.createPurchase(p1);
 assert(Math.abs(db.loadState().items.find(x => x.id === 'I1').avgCost - 16.1538) < 0.001, 'purchase discount must reduce the moving-average inventory cost');
+const itemBeforePurchaseReturn = db.getItemRecord('I1');
 db.createPurchaseReturn({ id: 'PR1', purchaseId: 'P1', date: now, total: 20, items: [{ id: 'I1', qty: 1 }] });
 assert.equal(db.loadState().purchaseReturns.find(x => x.id === 'PR1').total, 18, 'purchase return must include the original invoice discount');
+const itemAfterPurchaseReturn = db.getItemRecord('I1');
+assert.equal(itemAfterPurchaseReturn.qty, itemBeforePurchaseReturn.qty - 1, 'purchase return removes the returned base quantity');
+assert.equal(itemAfterPurchaseReturn.avgCost, itemBeforePurchaseReturn.avgCost, 'removing stock at moving-average valuation preserves the remaining stock unit cost');
 db.createPurchase({ id: 'P2', supplierId: 'SUP1', date: now, pay: 'آجل', paid: 0, total: 100, items: [{ id: 'I1', qty: 5, cost: 20 }] });
 db.createSupplierPayment({ id: 'SP1', supplierId: 'SUP1', amount: 50, date: now });
 s = db.loadState();
