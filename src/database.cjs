@@ -333,6 +333,25 @@ function openDatabase(filename, backupLimit = 2) {
       // The units dictionary must never be wiped by a state object that does not carry it.
       if (key === 'measurementUnits' && !Array.isArray(state[key])) continue;
       let records = Array.isArray(state[key]) ? state[key] : [];
+      // Full-state writes may add operational invoices, but they must obey the
+      // same archived-party guard as the dedicated createSale/createPurchase APIs.
+      if (!options.replace && key === 'sales') {
+        const existing = new Set(sql.prepare('SELECT id FROM sales').all().map(row => String(row.id)));
+        for (const record of records) {
+          if (!record?.id || existing.has(String(record.id)) || !record.customer) continue;
+          if (findCustomerRecord(record.customer)?.archived) {
+            throw new Error('العميل مؤرشف؛ أعد تفعيله قبل تسجيل فاتورة بيع جديدة');
+          }
+        }
+      }
+      if (!options.replace && key === 'purchases') {
+        const existing = new Set(sql.prepare('SELECT id FROM purchases').all().map(row => String(row.id)));
+        for (const record of records) {
+          if (!record?.id || existing.has(String(record.id))) continue;
+          const supplier = readOne('suppliers', record.supplierId);
+          if (!supplier || supplier.archived) throw new Error('المورد المحدد غير موجود أو مؤرشف');
+        }
+      }
       if (!options.replace && (key === 'customers' || key === 'suppliers')) {
         const existing = new Map(sql.prepare(`SELECT id,payload FROM ${COLLECTIONS[key]}`).all()
           .map(row => [String(row.id), JSON.parse(row.payload)]));
