@@ -16,16 +16,26 @@ try {
     shifts: [], customerCredits: [], supplierCredits: [], quotations: [], maintenance: [],
     technicians: [], users: [], measurementUnits: [], voidedSales: []
   });
+  const Driver = process.env.EAPOS_USE_NODE_SQLITE === '1'
+    ? require('node:sqlite').DatabaseSync
+    : require('better-sqlite3');
+  const legacyDb = new Driver(databaseFile);
+  legacyDb.prepare('INSERT INTO auto_backups(created_at,payload,checksum) VALUES(?,?,?)')
+    .run(new Date().toISOString(), '{}', 'legacy-checksum');
+  legacyDb.close();
   for (let i = 0; i < 6; i++) {
     db.createBackup(i % 2 ? 'before-reset' : 'scheduled');
+    if (i === 0) {
+      const verifyLegacyCleanup = new Driver(databaseFile);
+      try {
+        assert.equal(verifyLegacyCleanup.prepare('SELECT COUNT(*) AS n FROM auto_backups').get().n, 0,
+          'legacy JSON backup rows are removed only after a verified SQLite file backup is created');
+      } finally { verifyLegacyCleanup.close(); }
+    }
   }
   const backupDir = path.join(dir, 'auto-backups');
   const files = fs.readdirSync(backupDir).filter(name => /^eapos-\d{13}.*\.sqlite$/.test(name));
   assert.equal(files.length, 2, 'scheduled and reset backups share the same two-file retention limit');
-
-  const Driver = process.env.EAPOS_USE_NODE_SQLITE === '1'
-    ? require('node:sqlite').DatabaseSync
-    : require('better-sqlite3');
   for (const name of files) {
     const backup = new Driver(path.join(backupDir, name));
     try {
