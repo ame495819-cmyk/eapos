@@ -2743,32 +2743,38 @@
      ========================================================================== */
 
   window.deleteCustomer = async function(id) {
-    const c = (db.customers || []).find(x => String(x.id) === String(id)) || (db.customers || []).find(x => normSearch(x.name) === normSearch(id));
-    const name = c ? c.name : id;
-    if (!c && !name) return toast('العميل غير موجود');
-
-    if (!confirm(`هل أنت متأكد من حذف العميل (${name}) نهائياً من البرنامج؟\nسيتم حذف بيانات العميل من قائمة العملاء وكشف الحساب.`)) return;
-
+    const customer = (db.customers || []).find(x => String(x.id) === String(id)) ||
+      (db.customers || []).find(x => normSearch(x.name) === normSearch(id));
+    if (!customer) return toast('العميل غير موجود');
+    const name = customer.name;
+    const balance = typeof customerDueByName === 'function' ? customerDueByName(name).due : 0;
+    if (Number(balance || 0) > 0.009) return toast('لا يمكن حذف العميل قبل سداد كامل المديونية: ' + money(balance));
+    const hasHistory = (db.sales || []).some(x => normSearch(x.customer) === normSearch(name)) ||
+      (db.customerPayments || []).some(x => normSearch(x.customer) === normSearch(name)) ||
+      (db.customerCredits || []).some(x => normSearch(x.customer) === normSearch(name)) ||
+      (db.quotations || []).some(x => normSearch(x.customer) === normSearch(name)) ||
+      Number(customer.openingBalance || 0) !== 0;
+    if (hasHistory) {
+      if (customer.archived) return toast('العميل مؤرشف بالفعل');
+      if (!confirm('رصيد العميل صفر، لكن له سجلات سابقة. سيتم أرشفته مع الاحتفاظ بالفواتير والتحصيلات وكشف الحساب. هل تريد المتابعة؟')) return;
+      customer.archived = true;
+      customer.archivedAt = new Date().toISOString();
+      audit('customer_archived', { customerId: id, customer: name, historicalRecordsPreserved: true });
+    } else {
+      if (!confirm(`هل تريد حذف العميل (${name}) نهائيًا؟ لا توجد له حركات مالية مرتبطة.`)) return;
+      db.customers = (db.customers || []).filter(x => String(x.id) !== String(customer.id));
+      audit('customer_deleted_without_history', { customerId: id, customer: name });
+    }
     try {
-      db.customers = (db.customers || []).filter(x => String(x.id) !== String(id) && normSearch(x.name) !== normSearch(name));
-      (db.sales || []).forEach(s => {
-        if (normSearch(s.customer) === normSearch(name)) {
-          s.customer = '';
-        }
-      });
-      db.customerPayments = (db.customerPayments || []).filter(cp => normSearch(cp.customer) !== normSearch(name));
-      db.customerCredits = (db.customerCredits || []).filter(cc => normSearch(cc.customer) !== normSearch(name));
-
       if (typeof persist === 'function') await persist();
       if (window.eaposNative?.loadState) db = normalizeDatabase(await window.eaposNative.loadState());
-      db.customers = (db.customers || []).filter(x => String(x.id) !== String(id) && normSearch(x.name) !== normSearch(name));
-
       renderCustomers();
       renderCustomerLedger();
       if (typeof renderAll === 'function') renderAll();
-      toast(`تم حذف العميل (${name}) بنجاح`);
+      toast(hasHistory ? 'تمت أرشفة العميل مع الاحتفاظ بسجلاته' : 'تم حذف العميل');
     } catch (err) {
-      toast('تعذر حذف العميل: ' + err.message);
+      try { if (window.eaposNative?.loadState) db = normalizeDatabase(await window.eaposNative.loadState()); } catch {}
+      toast('تعذر حفظ إجراء العميل: ' + err.message);
     }
   };
 
@@ -2777,31 +2783,36 @@
   };
 
   window.deleteSupplier = async function(id) {
-    const s = (db.suppliers || []).find(x => String(x.id) === String(id));
-    if (!s) return toast('المورد غير موجود');
-
-    if (!confirm(`هل أنت متأكد من حذف المورد (${s.name}) نهائياً؟`)) return;
-
-    try {
+    const supplier = (db.suppliers || []).find(x => String(x.id) === String(id));
+    if (!supplier) return toast('المورد غير موجود');
+    const balance = typeof supplierBalance === 'function' ? supplierBalance(id).due : 0;
+    if (Number(balance || 0) > 0.009) return toast('لا يمكن حذف المورد قبل تسوية كامل المديونية: ' + money(balance));
+    const hasHistory = (db.purchases || []).some(x => String(x.supplierId) === String(id)) ||
+      (db.purchaseReturns || []).some(x => String(x.supplierId) === String(id)) ||
+      (db.supplierPayments || []).some(x => String(x.supplierId) === String(id)) ||
+      (db.supplierCredits || []).some(x => String(x.supplierId) === String(id)) ||
+      Number(supplier.openingBalance || 0) !== 0;
+    if (hasHistory) {
+      if (supplier.archived) return toast('المورد مؤرشف بالفعل');
+      if (!confirm('رصيد المورد صفر، لكن له فواتير أو دفعات أو مرتجعات سابقة. سيتم أرشفته مع الاحتفاظ بكامل السجلات. هل تريد المتابعة؟')) return;
+      supplier.archived = true;
+      supplier.archivedAt = new Date().toISOString();
+      audit('supplier_archived', { supplierId: id, supplier: supplier.name, historicalRecordsPreserved: true });
+    } else {
+      if (!confirm(`هل تريد حذف المورد (${supplier.name}) نهائيًا؟ لا توجد له حركات مرتبطة.`)) return;
       db.suppliers = (db.suppliers || []).filter(x => String(x.id) !== String(id));
-      (db.purchases || []).forEach(p => {
-        if (String(p.supplierId) === String(id)) {
-          p.supplierId = '';
-        }
-      });
-      db.supplierPayments = (db.supplierPayments || []).filter(sp => String(sp.supplierId) !== String(id));
-      db.supplierCredits = (db.supplierCredits || []).filter(sc => String(sc.supplierId) !== String(id));
-
+      audit('supplier_deleted_without_history', { supplierId: id, supplier: supplier.name });
+    }
+    try {
       if (typeof persist === 'function') await persist();
       if (window.eaposNative?.loadState) db = normalizeDatabase(await window.eaposNative.loadState());
-      db.suppliers = (db.suppliers || []).filter(x => String(x.id) !== String(id));
-
       renderSuppliers();
       if (typeof renderSupplierLedger === 'function') renderSupplierLedger();
       if (typeof renderAll === 'function') renderAll();
-      toast(`تم حذف المورد (${s.name}) بنجاح`);
+      toast(hasHistory ? 'تمت أرشفة المورد مع الاحتفاظ بسجلاته' : 'تم حذف المورد');
     } catch (err) {
-      toast('تعذر حذف المورد: ' + err.message);
+      try { if (window.eaposNative?.loadState) db = normalizeDatabase(await window.eaposNative.loadState()); } catch {}
+      toast('تعذر حفظ إجراء المورد: ' + err.message);
     }
   };
 
@@ -2824,6 +2835,7 @@
       if (typeof renderAll === 'function') renderAll();
       toast('تم حذف حركة الخزنة وتحديث الرصيد بنجاح');
     } catch (err) {
+      try { if (window.eaposNative?.loadState) db = normalizeDatabase(await window.eaposNative.loadState()); } catch {}
       toast('تعذر حذف حركة الخزنة: ' + err.message);
     }
   };
