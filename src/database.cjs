@@ -301,7 +301,9 @@ function openDatabase(filename, backupLimit = 2) {
   };
   const saveStateTx = sql.transaction((state, options = {}) => {
     if (!state || typeof state !== 'object' || Array.isArray(state)) throw new Error('صيغة بيانات البرنامج غير صحيحة');
+    const hadSavedState = !!sql.prepare('SELECT 1 AS ok FROM app_state WHERE id=1').get();
     const blockedLedgerChanges = {};
+    const blockedItemEdits = [];
     for (const key of Object.keys(COLLECTIONS)) {
       if (!options.replace && PROTECTED_LEDGERS.has(key)) {
         if (!Array.isArray(state[key])) continue;
@@ -321,7 +323,72 @@ function openDatabase(filename, backupLimit = 2) {
       }
       // The units dictionary must never be wiped by a state object that does not carry it.
       if (key === 'measurementUnits' && !Array.isArray(state[key])) continue;
-      const records = Array.isArray(state[key]) ? state[key] : [];
+      let records = Array.isArray(state[key]) ? state[key] : [];
+      if (!options.replace && key === 'items') {
+        const existingRows = sql.prepare('SELECT id,payload FROM items').all();
+        if (existingRows.length || hadSavedState) {
+          const incoming = new Map(records.filter(x => x && x.id).map(x => [String(x.id), x]));
+          records = existingRows.map(row => {
+            const current = JSON.parse(row.payload), next = incoming.get(String(row.id));
+            if (!next) { blockedItemEdits.push({ itemId: String(row.id), removed: true }); return current; }
+            const qtyChanged = Number(current.qty || 0) !== Number(next.qty || 0);
+            const costChanged = Number(current.cost || 0) !== Number(next.cost ?? current.cost ?? 0)
+              || Number(current.avgCost || 0) !== Number(next.avgCost ?? current.avgCost ?? 0);
+            if (qtyChanged || costChanged) blockedItemEdits.push({ itemId: String(row.id), qtyChanged, costChanged });
+            const merged = { ...current, ...next, qty: current.qty, cost: current.cost, avgCost: current.avgCost };
+            const oldUnits = canonical({ baseUnit: current.baseUnit || '', units: current.units || [] });
+            const nextUnits = canonical({ baseUnit: merged.baseUnit || '', units: merged.units || [] });
+            if (oldUnits !== nextUnits) {
+              const itemId = String(row.id);
+              const hasHistory = [
+                'SELECT 1 FROM sale_lines WHERE item_id=? LIMIT 1',
+                'SELECT 1 FROM purchase_lines WHERE item_id=? LIMIT 1',
+                'SELECT 1 FROM sales_return_lines WHERE item_id=? LIMIT 1',
+                'SELECT 1 FROM purchase_return_lines WHERE item_id=? LIMIT 1',
+                'SELECT 1 FROM maintenance_parts WHERE item_id=? LIMIT 1',
+                "SELECT 1 FROM stock_movements WHERE json_extract(payload, '$.itemId')=? LIMIT 1",
+                "SELECT 1 FROM quotations, json_each(quotations.payload, '$.items') j WHERE json_extract(j.value, '$.id')=? LIMIT 1",
+                "SELECT 1 FROM held_sales, json_each(held_sales.payload, '$.items') j WHERE json_extract(j.value, '$.id')=? LIMIT 1"
+              ].some(query => sql.prepare(query).get(itemId));
+              if (hasHistory || Number(current.qty || 0) !== 0) {
+                merged.baseUnit = current.baseUnit;
+                merged.units = current.units;
+                blockedItemEdits.push({ itemId, unitConversionChanged: true });
+              }
+            }
+            return merged;
+          });
+        }
+      }
+      if (!options.replace && key === 'measurementUnits') {
+        const existingRows = sql.prepare('SELECT id,payload FROM measurement_units').all();
+        if (existingRows.length) {
+          const incoming = new Map(records.filter(x => x && x.id).map(x => [String(x.id), x]));
+          const keep = new Map();
+          for (const row of existingRows) {
+            const current = JSON.parse(row.payload), next = incoming.get(String(row.id));
+            const name = String(current.name || '').trim().toLowerCase();
+            const referenced = !!(sql.prepare(`SELECT 1 FROM items
+              WHERE lower(trim(coalesce(json_extract(payload, '$.baseUnit'), ''))) = ?
+                 OR EXISTS (SELECT 1 FROM json_each(items.payload, '$.units') u
+                            WHERE lower(trim(coalesce(json_extract(u.value, '$.name'), ''))) = ?)
+              LIMIT 1`).get(name, name)
+              || Object.values(LINE_TABLES).some(table => sql.prepare(`SELECT 1 FROM ${table}
+                WHERE lower(trim(coalesce(json_extract(payload, '$.unit'), ''))) = ?
+                   OR lower(trim(coalesce(json_extract(payload, '$.unitName'), ''))) = ? LIMIT 1`).get(name, name))
+              || sql.prepare(`SELECT 1 FROM maintenance_parts WHERE lower(trim(coalesce(json_extract(payload, '$.unit'), ''))) = ?
+                OR lower(trim(coalesce(json_extract(payload, '$.unitName'), ''))) = ? LIMIT 1`).get(name, name)
+              || ['quotations', 'held_sales', 'voided_sales'].some(table => sql.prepare(`SELECT 1 FROM ${table}, json_each(${table}.payload, '$.items') j
+                WHERE lower(trim(coalesce(json_extract(j.value, '$.unit'), ''))) = ?
+                   OR lower(trim(coalesce(json_extract(j.value, '$.unitName'), ''))) = ? LIMIT 1`).get(name, name)));
+            if (referenced && (!next || String(next.name || '').trim().toLowerCase() !== name)) {
+              keep.set(String(row.id), { ...current, ...(next || {}), name: current.name });
+            }
+          }
+          records = records.filter(x => x && !keep.has(String(x.id)));
+          records.push(...keep.values());
+        }
+      }
       if (key === 'customers' && !options.replace) {
         const keep = new Set(records.filter(Boolean).map(x => String(x.id)));
         const previous = sql.prepare('SELECT id,payload FROM customers').all();
@@ -356,6 +423,11 @@ function openDatabase(filename, backupLimit = 2) {
     }
     if (Object.keys(blockedLedgerChanges).length) {
       const entry = { id: `LOG-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, at: nowIso(), action: 'ledger_overwrite_blocked', details: blockedLedgerChanges };
+      if (auditActor) entry.by = auditActor;
+      insertOperationalRecord('auditLog', entry);
+    }
+    if (blockedItemEdits.length) {
+      const entry = { id: `LOG-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, at: nowIso(), action: 'item_master_edit_blocked', details: blockedItemEdits };
       if (auditActor) entry.by = auditActor;
       insertOperationalRecord('auditLog', entry);
     }
