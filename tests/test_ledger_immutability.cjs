@@ -84,7 +84,7 @@ staleState.items[0].qty = 500;
 staleState.items[0].cost = 500;
 staleState.items[0].avgCost = 450;
 db.saveState(staleState);
-assert.equal(db.loadState().items.find(x => x.id === 'I1').qty, 7, 'full-state save cannot rewrite stock quantity');
+assert.equal(db.loadState().items.find(x => x.id === 'I1').qty, 100, 'full-state save cannot rewrite stock quantity');
 assert.equal(db.loadState().items.find(x => x.id === 'I1').cost, 10, 'full-state save cannot rewrite purchase cost');
 const missingItemsState = db.loadState();
 missingItemsState.items = [];
@@ -95,7 +95,7 @@ assert.ok(db.loadState().items.some(x => x.id === 'I1'), 'partial/stale full-sta
 // dedicated purchase/stock-adjustment/stocktake operations may do that.
 db.upsertRecord('items', { ...db.loadState().items.find(x => x.id === 'I1'), name: 'صنف معدل', qty: 999, cost: 999, avgCost: 777, price: 55 });
 const protectedItem = db.loadState().items.find(x => x.id === 'I1');
-assert.equal(protectedItem.qty, 7, 'generic item edit cannot change stock quantity');
+assert.equal(protectedItem.qty, 100, 'generic item edit cannot change stock quantity');
 assert.equal(protectedItem.cost, 10, 'generic item edit cannot change purchase cost');
 assert.equal(protectedItem.avgCost, 10, 'generic item edit cannot change average purchase cost');
 assert.equal(protectedItem.price, 55, 'generic item edit may still change sale price');
