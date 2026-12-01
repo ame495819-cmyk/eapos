@@ -103,7 +103,7 @@ assert.throws(() => db.updateSale(invalidDiscountUpdate), /لا يمكن أن ي
 // Supplier return credit is represented both by invoice net balance and a tracking row.
 const p1 = { id: 'P1', supplierId: 'SUP1', date: now, pay: 'نقدي', paid: 90, total: 90, discount: 10, discountPercent: 0, items: [{ id: 'I1', qty: 5, cost: 20 }] };
 db.createPurchase(p1);
-assert(Math.abs(db.loadState().items.find(x => x.id === 'I1').avgCost - 16.1538) < 0.001, 'purchase discount must reduce the moving-average inventory cost');
+assert(Math.abs(db.loadState().items.find(x => x.id === 'I1').avgCost - 12.7586) < 0.001, 'purchase discount must reduce the moving-average inventory cost using the 9.5 units remaining');
 const itemBeforePurchaseReturn = db.getItemRecord('I1');
 db.createPurchaseReturn({ id: 'PR1', purchaseId: 'P1', date: now, total: 20, items: [{ id: 'I1', qty: 1 }] });
 assert.equal(db.loadState().purchaseReturns.find(x => x.id === 'PR1').total, 18, 'purchase return must include the original invoice discount');
