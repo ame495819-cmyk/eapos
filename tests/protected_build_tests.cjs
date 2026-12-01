@@ -25,6 +25,7 @@ const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'eapos-stage-'));
   assert.equal(pkg.devDependencies['javascript-obfuscator'], stagedLock.packages[''].devDependencies['javascript-obfuscator'],
     'protected build manifest must remain synchronized with package-lock for npm ci');
   assert.equal(pkg.build.electronFuses.runAsNode, false);
+  assert(pkg.build.asarUnpack.includes('**/*.node'), 'native N-API binaries must be unpacked from ASAR');
   assert.equal(pkg.build.electronFuses.enableEmbeddedAsarIntegrityValidation, true);
   assert.ok(pkg.build.files.includes('integrity.json') && pkg.build.files.includes('print-designer.js'));
   assert.ok(!B.OBFUSCATE.includes('package.json'));
