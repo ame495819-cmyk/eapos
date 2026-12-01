@@ -19,6 +19,21 @@ db.createSaleReturn({ id: 'SR1', saleId: 'S1', date: now, total: 50, items: [{ i
 db.createSale({ id: 'S2', date: now, customer: 'عميل آجل', pay: 'آجل', items: [{ id: 'I1', qty: 2, price: 50 }], subtotal: 100, discount: 0, total: 100, paid: 0 });
 db.createCustomerPayment({ id: 'CP1', customer: 'عميل آجل', amount: 40, date: now });
 
+ // The same item can be sold in different units on one invoice. Each return
+ // must be limited against its own original unit/price line, not the item ID alone.
+ db.adjustStock({ itemId: 'I1', qty: 100, ref: 'TEST-STOCK-1' });
+ db.createSale({ id: 'S4', date: now, customer: 'عميل نقدي', pay: 'نقدي',
+   items: [
+     { id: 'I1', qty: 1, price: 50, unit: 'قطعة', unitFactor: 1 },
+     { id: 'I1', qty: 1, price: 500, unit: 'علبة', unitFactor: 10 }
+   ], subtotal: 550, discount: 0, total: 550, paid: 550 });
+ db.createSaleReturn({ id: 'SR4A', saleId: 'S4', date: now, total: 50,
+   items: [{ id: 'I1', qty: 1, price: 50, unit: 'قطعة', unitFactor: 1 }] });
+ db.createSaleReturn({ id: 'SR4B', saleId: 'S4', date: now, total: 500,
+   items: [{ id: 'I1', qty: 1, price: 500, unit: 'علبة', unitFactor: 10 }] });
+ assert.throws(() => db.createSaleReturn({ id: 'SR4C', saleId: 'S4', date: now, total: 50,
+   items: [{ id: 'I1', qty: 1, price: 50, unit: 'قطعة', unitFactor: 1 }] }), /كمية المرتجع تتجاوز/);
+
 const snap = () => { const s = db.loadState(); const r = db.getDetailedProfitReport({ period: 'all' });
   const cash = s.cashMovements.reduce((n, m) => n + (m.direction === 'in' ? 1 : -1) * Number(m.amount), 0);
   return { returns: s.salesReturns.length, ret: s.salesReturns[0].total, pays: s.customerPayments.length, pay: s.customerPayments[0].amount,
