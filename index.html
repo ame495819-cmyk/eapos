@@ -5,7 +5,7 @@
 <title>EaPOS Windows v1.4.38 | إدارة المحل</title>
 <style>
 :root{--bg:#f3f6fb;--panel:#fff;--ink:#172033;--muted:#718096;--line:#e5eaf2;--blue:#2563eb;--blue2:#1d4ed8;--green:#16a34a;--orange:#f59e0b;--red:#dc2626;--nav:#101827}
-*{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+*{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink)}.app{visibility:hidden}#eaposStartupGate{position:fixed;inset:0;z-index:999998;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#071426,#102b4d);color:#fff;font-family:Tahoma,Arial,sans-serif;text-align:center;padding:24px}#eaposStartupGate .startup-card{width:min(390px,100%);padding:30px 24px;border:1px solid #35506d;border-radius:18px;background:#10233b;box-shadow:0 24px 80px #0005}#eaposStartupGate .startup-mark{font-size:38px;font-weight:bold;color:#7be0d3}#eaposStartupGate .startup-text{margin-top:12px;font-size:14px;line-height:1.8;color:#dbeafe}#eaposStartupGate .startup-error{color:#fecaca;font-size:12px;margin-top:12px}
 .app{display:flex;min-height:100vh}.sidebar{width:260px;background:var(--nav);color:#e5e7eb;padding:20px 14px;flex-shrink:0}
 .brand{display:flex;align-items:center;gap:10px;padding:4px 10px 22px;border-bottom:1px solid #273244;margin-bottom:18px}.logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#60a5fa,#2563eb);display:grid;place-items:center;color:white;font-weight:bold;font-size:19px}.brand strong{font-size:19px;letter-spacing:.4px}.brand small{display:block;color:#93a4bb;font-size:11px;margin-top:4px}
 .nav{display:flex;flex-direction:column;gap:6px}.nav button{border:0;background:transparent;color:#f1f5f9;text-align:right;padding:13px 14px;border-radius:10px;font-size:16px;font-weight:600;cursor:pointer;display:flex;gap:12px;align-items:center;transition:background .15s ease,color .15s ease}.nav button:hover,.nav button.active{background:#2563eb;color:#fff}.nav .ico{width:24px;text-align:center;font-size:20px}
@@ -68,6 +68,7 @@ body{background:var(--bg);color:var(--ink)}
 </style>
 </head>
 <body data-build="EaPOS-v1.4.36">
+<div id="eaposStartupGate"><div class="startup-card"><div class="startup-mark">EaPOS</div><div class="startup-text">جارٍ التحقق من الترخيص وتجهيز شاشة تسجيل الدخول…</div><div class="startup-error" id="eaposStartupError"></div></div></div>
 <div class="app">
 <aside class="sidebar">
  <div class="brand"><div class="logo">E</div><div><strong>EaPOS</strong><small>إدارة محل الكهرباء</small></div></div>
@@ -2339,6 +2340,7 @@ saveSupplierPayment = async function(id){
   let authOverlay = null;
   let licenseOverlay = null;
   window.showEaPOSLicense = function(status={}, message='') {
+    document.getElementById('eaposStartupGate')?.remove();
     if (!licenseOverlay) {
       licenseOverlay = document.createElement('div'); licenseOverlay.id = 'eaposLicenseOverlay';
       licenseOverlay.style.cssText = 'position:fixed;inset:0;z-index:1000000;background:linear-gradient(135deg,#071426,#102b4d);display:flex;align-items:center;justify-content:center;padding:20px;font-family:Tahoma,Arial,sans-serif;direction:rtl';
@@ -2361,6 +2363,7 @@ saveSupplierPayment = async function(id){
     setTimeout(()=>$('eaposLicenseKey')?.focus(),50);
   };
   window.showEaPOSAuth = function(hasAdmin=true, message=''){
+    document.getElementById('eaposStartupGate')?.remove();
     if(!authOverlay){
       authOverlay=document.createElement('div');authOverlay.id='eaposAuthOverlay';
       authOverlay.style.cssText='position:fixed;inset:0;z-index:999999;background:linear-gradient(135deg,#071426,#102b4d);display:flex;align-items:center;justify-content:center;padding:20px;font-family:Tahoma,Arial,sans-serif;direction:rtl';
@@ -2411,8 +2414,11 @@ saveSupplierPayment = async function(id){
         const el=$(id);if(el&&st[key]!==undefined)el.value=st[key];
       }
       renderAll();window.applyUserPermissions?.();window.applyAppLanguage?.();window.refreshTrialBar?.(licenseStatus);
+      document.querySelector('.app')?.style.setProperty('visibility','visible');
+      document.getElementById('eaposStartupGate')?.remove();
     }catch(err){
       console.error('SQLite initialization failed:',err);
+      const startupError=document.getElementById('eaposStartupError');if(startupError)startupError.textContent='تعذر تجهيز البرنامج: '+(err?.message||'خطأ غير معروف');
       if($('storageStatus')){$('storageStatus').textContent='تعذر الاتصال بقاعدة SQLite';$('storageStatus').className='tag red';}
       toast('تعذر تحميل قاعدة البيانات: '+err.message);
     }
