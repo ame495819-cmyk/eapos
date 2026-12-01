@@ -23,7 +23,7 @@ assert(main.includes('eapos:department-transfer-create')&&preload.includes('crea
 assert(main.includes('eapos:department-opening-update')&&preload.includes('updateDepartmentOpening'),'opening balance changes are audited by SQLite');
 assert(main.includes('cost: current?.cost ?? 0, avgCost: current?.avgCost ?? 0'),'non-admin item edits cannot inject or change item costs');
 assert(db.includes('returnId:ret.id')&&db.includes('record.createdBy = auditActor'),'sale-return attribution and cash movement employee logging');
-assert(db.includes('slice(0, backupLimit)')&&backups.includes('rotating.slice(0, 2)'),'local and external backup retention is two verified copies');
+assert(db.includes('slice(0, backupLimit)')&&backups.includes('verified.slice(0, 2)'),'local and external backup retention is two verified copies');
 assert(html.includes('exportDepartmentReport')&&html.includes('setDepartmentDateRange')&&html.includes('openDepartmentTransfer'),'department filters, Excel-compatible export and transfer UI');
 assert(main.includes('EaPOS_Recovery.key')&&main.includes('--eapos-recover-admin'),'recovery key and standalone recovery mode');
 assert(db.includes('scrypt$')&&db.includes('resetAdminPasswordWithRecovery'),'hashed passwords and recovery reset');
