@@ -53,7 +53,7 @@ t('item only seen in a VOIDED invoice (qty 0) -> archived, not deleted',()=>{
   const d=openDatabase(g,2);const st=JSON.parse(JSON.stringify(state));
   st.items=[mkItem('I6',1)];st.sales=[sale('S-00001',today,'I6',1)];st.salesReturns=[];st.cashMovements=[];st.stockMovements=[];
   d.saveState(st);d.voidSale({id:'S-00001',reason:'تجربة',user:'م'});
-  const s2=d.loadState();s2.items[0].qty=0;d.saveState(s2);
+  d.adjustStock({ itemId: 'I6', qty: 0, ref: 'TEST-ZERO-AFTER-VOID' });
   assert.strictEqual(d.loadState().items[0].qty,0);
   const r=d.removeOrArchiveItem('I6');assert.strictEqual(r.action,'archived');assert(d.loadState().items.some(i=>i.id==='I6'));
 });
