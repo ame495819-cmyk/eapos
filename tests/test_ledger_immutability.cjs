@@ -11,8 +11,8 @@ assert.equal(db.hasState(), false, 'a fresh database has no saved application st
 const now = new Date().toISOString();
 const empty = k => Object.fromEntries(k.map(x => [x, []]));
 db.saveState({ settings: { openingCash: 100 }, ...empty(['categories','suppliers','sales','purchases','salesReturns','purchaseReturns','supplierPayments','customerPayments','supplierCredits','customerCredits','cashMovements','cashCounts','cardTransactions','stockMovements','expenses','quotations','maintenance','technicians','stocktakes','auditLog','shifts','users','voidedSales']),
-  items: [{ id: 'I1', name: 'صنف', qty: 10, cost: 10, avgCost: 10, price: 50, code: '00000001', baseUnit: 'قطعة' }],
-  customers: [{ id: 'CU1', name: 'عميل آجل' }] });
+  items: [{ id: 'I1', name: 'صنف', qty: 10, cost: 10, avgCost: 10, price: 50, code: '00000001', baseUnit: 'قطعة', units: [{ name: 'علبة', factor: 10, price: 500 }] }],
+  suppliers: [{ id: 'SU1', name: 'مورد اختبار' }], customers: [{ id: 'CU1', name: 'عميل آجل' }] });
 assert.equal(db.hasState(), true, 'saved state is detected after initialization');
 db.createSale({ id: 'S1', date: now, customer: 'عميل نقدي', pay: 'نقدي', items: [{ id: 'I1', qty: 2, price: 50 }], subtotal: 100, discount: 0, total: 100, paid: 100 });
 db.createSaleReturn({ id: 'SR1', saleId: 'S1', date: now, total: 50, items: [{ id: 'I1', qty: 1 }] });
@@ -25,6 +25,15 @@ const snap = () => { const s = db.loadState(); const r = db.getDetailedProfitRep
     cash, s2paid: s.sales.find(x => x.id === 'S2').paid, net: r.netSales, profit: r.netProfit ?? r.grossProfit }; };
 const before = snap();
 assert.equal(before.ret, 50); assert.equal(before.pay, 40);
+
+// Editing a saved sale/purchase must resolve units from the current item master,
+// not trust a client-provided conversion factor.
+db.createSale({ id: 'S3', date: now, customer: 'عميل نقدي', pay: 'نقدي', items: [{ id: 'I1', qty: 1, price: 50, unit: 'قطعة', unitFactor: 1 }], subtotal: 50, discount: 0, total: 50, paid: 50 });
+const savedS3 = db.loadState().sales.find(x => x.id === 'S3');
+assert.throws(() => db.updateSale({ ...savedS3, items: [{ id: 'I1', qty: 1, price: 500, unit: 'علبة', unitFactor: 100 }], subtotal: 500, discount: 0, total: 500 }), /معامل تحويل/);
+db.createPurchase({ id: 'P1', date: now, supplierId: 'SU1', pay: 'آجل', paid: 0, items: [{ id: 'I1', qty: 1, cost: 10, unit: 'قطعة', unitFactor: 1 }], subtotal: 10, discount: 0, total: 10 });
+const savedP1 = db.loadState().purchases.find(x => x.id === 'P1');
+assert.throws(() => db.updatePurchase({ ...savedP1, items: [{ id: 'I1', qty: 1, cost: 100, unit: 'علبة', unitFactor: 100 }], subtotal: 100, discount: 0, total: 100 }), /معامل تحويل/);
 
 // A customer with an unpaid invoice cannot be removed or renamed through DB APIs.
 const withoutDebtor = db.loadState();
