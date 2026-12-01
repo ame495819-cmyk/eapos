@@ -2340,7 +2340,7 @@ saveSupplierPayment = async function(id){
   let authOverlay = null;
   let licenseOverlay = null;
   window.showEaPOSLicense = function(status={}, message='') {
-    document.getElementById('eaposStartupGate')?.remove();
+
     if (!licenseOverlay) {
       licenseOverlay = document.createElement('div'); licenseOverlay.id = 'eaposLicenseOverlay';
       licenseOverlay.style.cssText = 'position:fixed;inset:0;z-index:1000000;background:linear-gradient(135deg,#071426,#102b4d);display:flex;align-items:center;justify-content:center;padding:20px;font-family:Tahoma,Arial,sans-serif;direction:rtl';
