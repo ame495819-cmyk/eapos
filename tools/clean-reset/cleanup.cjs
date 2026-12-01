@@ -9,7 +9,7 @@ async function entries(dir){try{return (await fs.readdir(dir,{withFileTypes:true
 async function backupFiles(dir){const out=[];for(const e of await entries(dir)){if(!e.isFile||!e.name.toLowerCase().endsWith(ext))continue;const p=path.join(dir,e.name);try{const j=JSON.parse(await fs.readFile(p,'utf8'));if(j.format==='EaPOS-External-Backup'&&j.version===1&&Array.isArray(j.data?.items)&&Array.isArray(j.data?.sales))out.push({name:e.name,path:p,size:(await fs.stat(p)).size});}catch{}}return out;}
 async function scan(){if(process.platform!=='win32')throw Error('الأداة تعمل على Windows فقط');const r=roots(),targets=[],data=[];
 const add=(id,type,label,p,items)=>{if(exists(p))targets.push({id,type,label,path:path.resolve(p),items:items||[]});};
-for(const x of registry()){const p=String(x.path||'').trim();if(p&&exists(path.join(p,'EaPOS.exe')))add('install'+targets.length,'install','مجلد تثبيت EaPOS',p,await entries(p));if(x.key)add('registry'+targets.length,'registry','مدخل إزالة تثبيت EaPOS في سجل Windows',x.key);}
+for(const x of registry()){const p=String(x.path||'').trim();if(p&&exists(path.join(p,'EaPOS.exe')))add('install'+targets.length,'install','مجلد تثبيت EaPOS',p,await entries(p));if(x.key)targets.push({id:'registry'+targets.length,type:'registry',label:'مدخل إزالة تثبيت EaPOS في سجل Windows',path:String(x.key),items:[]});}
 for(const n of names){const p=path.join(r.a,n);if(exists(path.join(p,'eapos.sqlite'))||exists(path.join(p,'backup-settings.json'))){data.push(p);add('data'+targets.length,'data','قاعدة البيانات وبيانات EaPOS',p,await entries(p));}}
 add('license','license','ترخيص البرنامج على هذا الجهاز',path.join(r.l,'EaPOS-License','license.dat'));
 add('recovery','recovery','ملف استرداد EaPOS',path.join(r.d,'EaPOS_Recovery.key'));
