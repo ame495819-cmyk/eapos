@@ -1,10 +1,21 @@
 'use strict';
 // يختبر خط البناء المحمي (التشويش + اختبار الكود بعد التشويش + توقيع السلامة) بدون بناء المثبّت.
 const assert = require('node:assert/strict');
-const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), crypto = require('node:crypto');
 let obfuscator;
 try { obfuscator = require('javascript-obfuscator'); } catch { console.log('SKIP protected build test (javascript-obfuscator غير مثبت — شغّل npm install)'); process.exit(0); }
 const B = require('../scripts/build-protected.cjs');
+const keyTestDir = fs.mkdtempSync(path.join(os.tmpdir(), 'eapos-key-check-'));
+const keyPair = crypto.generateKeyPairSync('ed25519');
+const trustedPublic = keyPair.publicKey.export({ type: 'spki', format: 'pem' });
+const trustedPublicPath = path.join(keyTestDir, 'trusted-public.pem');
+fs.writeFileSync(trustedPublicPath, trustedPublic, 'utf8');
+const trustedPrivate = keyPair.privateKey.export({ type: 'pkcs8', format: 'pem' });
+const otherPair = crypto.generateKeyPairSync('ed25519');
+assert.equal(B.validateSigningKey(trustedPrivate, [trustedPublicPath]), trustedPublic, 'real license issue/verify round-trip must use the trusted key');
+assert.throws(() => B.validateSigningKey(otherPair.privateKey.export({ type: 'pkcs8', format: 'pem' }), [trustedPublicPath]), /does not match/);
+fs.rmSync(keyTestDir, { recursive: true, force: true });
+console.log('PASS protected build refuses an untrusted integrity-signing key');
 const root = path.resolve(__dirname, '..');
 const sourcePackage = require('../package.json');
 assert.equal(sourcePackage.scripts['dist:win'], 'npm run dist:protected', 'the standard Windows build must include the signed integrity manifest');
@@ -28,6 +39,10 @@ const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'eapos-stage-'));
   assert(pkg.build.asarUnpack.includes('**/*.node'), 'native N-API binaries must be unpacked from ASAR');
   assert.equal(pkg.build.electronFuses.enableEmbeddedAsarIntegrityValidation, true);
   assert.ok(pkg.build.files.includes('integrity.json') && pkg.build.files.includes('print-designer.js'));
+assert.notEqual(pkg.build.forceCodeSigning, true, 'QA builds may run without a production certificate');
+B.writeProtectedPackageJson(stage, root, { forceCodeSigning: true });
+const releasePkg = JSON.parse(fs.readFileSync(path.join(stage, 'package.json'), 'utf8'));
+assert.equal(releasePkg.build.forceCodeSigning, true, 'customer release builds must require Authenticode signing');
   assert.ok(!B.OBFUSCATE.includes('package.json'));
   const manifest = require('../src/integrity.cjs').buildManifest(stage);
   assert.ok(!Object.hasOwn(manifest.files, 'package.json'), 'package metadata must not be hash-protected');

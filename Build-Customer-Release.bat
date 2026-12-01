@@ -23,11 +23,16 @@ call npm ci
 if errorlevel 1 goto :failed
 
 echo.
-echo [2/2] Building the protected Windows installer...
+echo [2/2] Building the protected and Authenticode-signed Windows installer...
+set "EAPOS_REQUIRE_AUTHENTICODE=1"
 call npm run dist:win
+set "EAPOS_REQUIRE_AUTHENTICODE="
 if errorlevel 1 goto :failed
 
 if not exist "dist\EaPOS_Setup_%VERSION%.exe" goto :missing_output
+
+powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$sig = Get-AuthenticodeSignature -FilePath '%CD%\dist\EaPOS_Setup_%VERSION%.exe'; if ($sig.Status -ne 'Valid' -or -not $sig.SignerCertificate) { Write-Error ('Installer Authenticode signature is not valid: ' + $sig.Status); exit 1 }; Write-Host ('PASS Authenticode: ' + $sig.SignerCertificate.Subject)"
+if errorlevel 1 goto :failed
 
 echo.
 echo Build completed successfully.

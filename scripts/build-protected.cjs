@@ -4,14 +4,40 @@
 //  4) تثبيت الاعتماديات وبناء المثبّت مع Electron Fuses (منع تشغيل Node/inspector وفحص سلامة asar).
 // المفتاح الخاص لا يدخل المثبّت أبدًا؛ يُقرأ من مخزن الأداة (DPAPI) وقت البناء فقط.
 const fs = require('node:fs');
+const crypto = require('node:crypto');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const integrity = require('../src/integrity.cjs');
+const { createSignedLicense, findMatchingTrustedPublicKey } = require('../tools/license-generator.cjs');
+const { verifyToken } = require('../src/license.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const COPY = ['index.html', 'recovery.html', 'main.cjs', 'preload.cjs', 'eapos-pro-update.js', 'print-designer.js', 'package.json', 'package-lock.json', 'EaPOS_Recovery.bat', 'RECOVERY_INSTRUCTIONS.txt'];
 // main.cjs / preload.cjs تُترك مقروءة (لا يمكن اختبارها بدون Electron) لكنها مغطاة بفحص السلامة وبـ asar integrity.
 const OBFUSCATE = ['src/license.cjs', 'src/integrity.cjs'];
+
+// Refuse to produce an installer whose integrity manifest would be signed by a key
+// that the shipped application does not trust.
+function validateSigningKey(privateKeyPem, publicKeyPaths = [
+  path.join(ROOT, 'src/license-public-key.pem'),
+  path.join(ROOT, 'src/license-previous-public-key.pem')
+]) {
+  const trustedPublicKeyPem = findMatchingTrustedPublicKey(privateKeyPem, publicKeyPaths);
+  const machineId = 'EP-' + crypto.randomBytes(12).toString('hex').toUpperCase();
+  const issued = createSignedLicense({
+    customer: 'EaPOS release key verification',
+    machineId,
+    type: 'trial',
+    durationDays: 1,
+    privateKeyPem,
+    trustedPublicKeyPem
+  });
+  const verified = verifyToken(issued.token, machineId, Date.now(), trustedPublicKeyPem);
+  if (verified.customer !== issued.payload.customer || verified.type !== 'trial') {
+    throw new Error('The production signing key failed the license issue/verification round-trip.');
+  }
+  return trustedPublicKeyPem;
+}
 const OBF_OPTIONS = {
   target: 'node', compact: true, simplify: true, sourceMap: false,
   controlFlowFlattening: false, deadCodeInjection: false, selfDefending: false, debugProtection: false,
@@ -71,11 +97,12 @@ async function smokeTestStage(stage) {
   fs.unlinkSync(path.join(stage, I.MANIFEST));
 }
 
-function writeProtectedPackageJson(stage, root) {
+function writeProtectedPackageJson(stage, root, { forceCodeSigning = process.env.EAPOS_REQUIRE_AUTHENTICODE === '1' } = {}) {
   const pkg = JSON.parse(fs.readFileSync(path.join(stage, 'package.json'), 'utf8'));
   const extra = JSON.parse(fs.readFileSync(path.join(root, 'electron-builder.protected.json'), 'utf8'));
   pkg.eaposProtected = true;
   pkg.build = { ...pkg.build, ...extra };
+  if (forceCodeSigning) pkg.build.forceCodeSigning = true;
   pkg.build.files = [...new Set([...(pkg.build.files || []), 'print-designer.js', 'integrity.json'])];
   // Keep the staged manifest aligned with package-lock.json for npm ci.
   // electron-builder excludes devDependencies from the packaged application,
@@ -97,6 +124,7 @@ async function main() {
   const store = createKeyStore();
   if (!store.has()) throw new Error('مفتاح التوقيع غير محفوظ. شغّل tools\\Generate-License.bat مرة واحدة وأدخل ملف الـ pem');
   const privateKeyPem = store.load();
+  validateSigningKey(privateKeyPem);
 
   console.log('1/5 نسخ المصدر…'); copyStage(ROOT, stage);
   console.log('2/5 تشويش ملفات الرخصة والعملية الرئيسية…'); obfuscateStage(stage, obfuscator);
@@ -116,5 +144,5 @@ async function main() {
   console.log('\nتم. المثبّت المحمي داخل مجلد dist. جرّبه على جهاز نظيف قبل تسليمه.');
 }
 
-module.exports = { copyStage, obfuscateStage, smokeTestStage, writeProtectedPackageJson, OBFUSCATE, OBF_OPTIONS };
+module.exports = { copyStage, obfuscateStage, smokeTestStage, writeProtectedPackageJson, validateSigningKey, OBFUSCATE, OBF_OPTIONS };
 if (require.main === module) main().catch(e => { console.error('خطأ: ' + e.message); process.exitCode = 1; });
