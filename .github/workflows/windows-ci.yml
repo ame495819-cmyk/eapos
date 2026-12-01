@@ -63,17 +63,28 @@ jobs:
         run: npm run bench:sales -- 6000
       - name: Verify Windows DPAPI license storage
         run: node tests/license_dpapi_test.cjs
-      - name: Prepare ephemeral DPAPI signing key for protected build test
+      - name: Generate EPHEMERAL DPAPI key (QA ONLY; never a production key)
         run: node tests/prepare_ci_signing_key.cjs
-      - name: Build protected Windows installer
+      - name: Build QA-only protected Windows installer (ephemeral license key)
         run: npm run dist:protected
+      - name: Mark CI installer as non-distributable
+        shell: pwsh
+        run: |
+          @'
+          QA ONLY - NOT FOR CUSTOMER DISTRIBUTION
+          This installer was built with an ephemeral Ed25519 public/private key generated on the CI runner.
+          It cannot validate production customer licenses and must never be published as a customer release.
+          Production builds must use the locally protected production signing key matching src/license-public-key.pem.
+          '@ | Set-Content -Path dist/QA_ONLY_EPHEMERAL_LICENSE_KEY.txt -Encoding UTF8
       - name: Test installer upgrade and uninstall data preservation
         shell: pwsh
         run: ./tests/windows_installer_acceptance.ps1
       - name: Upload protected Windows installer
         uses: actions/upload-artifact@v4
         with:
-          name: EaPOS-protected-installer-${{ github.run_number }}
-          path: dist/EaPOS_Setup_*.exe
+          name: EaPOS-QA-ONLY-EPHEMERAL-KEY-${{ github.run_number }}
+          path: |
+            dist/EaPOS_Setup_*.exe
+            dist/QA_ONLY_EPHEMERAL_LICENSE_KEY.txt
           if-no-files-found: error
           retention-days: 14
