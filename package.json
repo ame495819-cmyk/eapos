@@ -25,7 +25,8 @@
     "license:tool": "node tools/license-tool.cjs",
     "license:gui": "electron tools/license-gui/main.cjs",
     "test:protected": "node tests/protected_build_tests.cjs",
-    "license:gui:build": "electron-builder --win portable --config tools/license-gui/electron-builder.json"
+    "license:gui:build": "electron-builder --win portable --config tools/license-gui/electron-builder.json",
+    "clean-reset:build": "electron-builder --win portable --config tools/clean-reset/electron-builder.json"
   },
   "dependencies": {
     "better-sqlite3": "13.2.0",
