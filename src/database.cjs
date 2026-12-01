@@ -2029,6 +2029,50 @@ function openDatabase(filename, backupLimit = 2) {
     addAudit(state,'cash_movement',{id:movement.id,direction:movement.direction,amount,description:movement.description});storeSnapshot(state);return state;
   })();
 
+  const reverseCashMovement = input => sql.transaction(() => {
+    const state = loadState();
+    if (!state) throw new Error('قاعدة البيانات غير مهيأة');
+    const original = (state.cashMovements || []).find(x => String(x.id) === String(input?.id || ''));
+    if (!original) throw new Error('حركة الخزنة غير موجودة');
+    if (original.reversesId) throw new Error('لا يمكن عكس حركة عكس؛ سجّل حركة جديدة إذا لزم التصحيح');
+    if ((state.cashMovements || []).some(x => String(x.reversesId || '') === String(original.id))) {
+      throw new Error('تم عكس حركة الخزنة من قبل');
+    }
+    const ref = String(original.ref || '');
+    const linked = !!original.returnId || !!original.transferId ||
+      (state.sales || []).some(x => String(x.id) === ref) ||
+      (state.purchases || []).some(x => String(x.id) === ref) ||
+      (state.salesReturns || []).some(x => String(x.id) === ref) ||
+      (state.purchaseReturns || []).some(x => String(x.id) === ref) ||
+      (state.customerPayments || []).some(x => String(x.id) === ref) ||
+      (state.supplierPayments || []).some(x => String(x.id) === ref) ||
+      (state.expenses || []).some(x => String(x.id) === ref || 'REV-' + String(x.id) === ref) ||
+      (state.maintenance || []).some(x => String(x.id) === ref);
+    if (linked) throw new Error('هذه الحركة مرتبطة بمستند؛ عالج المستند من قسمه بدل عكس حركة الخزنة منفردة');
+    const reversalId = String(input?.reversalId || '');
+    if (!reversalId || (state.cashMovements || []).some(x => String(x.id) === reversalId)) {
+      throw new Error('رقم حركة العكس غير صالح أو مستخدم');
+    }
+    const date = input?.date || nowIso();
+    assertOpenWorkday(date);
+    const reversal = {
+      id: reversalId,
+      date,
+      direction: original.direction === 'in' ? 'out' : 'in',
+      amount: Number(original.amount),
+      description: 'عكس حركة خزنة ' + original.id + ': ' + String(original.description || ''),
+      ref: original.ref || original.id,
+      reversesId: original.id,
+      ...(original.deptId ? { deptId: original.deptId } : {}),
+      createdBy: auditActor || String(input?.createdBy || '')
+    };
+    state.cashMovements.push(reversal);
+    insertOperationalRecord('cashMovements', reversal);
+    addAudit(state, 'cash_movement_reversed', { originalId: original.id, reversalId, amount: reversal.amount });
+    storeSnapshot(state);
+    return state;
+  })();
+
   const createCashCount = record => sql.transaction(() => {
     const state=loadState();if(!state)throw new Error('قاعدة البيانات غير مهيأة');
     if(!record?.id||state.cashCounts.some(x=>x.id===record.id))throw new Error('رقم جرد الخزنة غير صالح أو مستخدم');
@@ -2772,6 +2816,6 @@ function openDatabase(filename, backupLimit = 2) {
       existing.add(key);
     }
   })();
-return { changeCounter, loadState, getItemRecord, saveState, replaceState, saveSettings, createBackup, createSale, listHeldSales, saveHeldSale, deleteHeldSale, createSaleReturn, updateSale, deleteSale, voidSale, removeOrArchiveItem, createPurchase, createPurchaseReturn, updatePurchase, deletePurchase, getDetailedProfitReport, createSupplierPayment, createCustomerPayment, createExpense, updateExpense, voidExpense, createCashMovement, createCashCount, updateDepartmentOpening, createDepartmentTransfer, createCardTransaction, upsertRecord, saveMaintenanceRecord, deleteMaintenanceRecord, issueMaintenancePart, returnMaintenancePart, saveMaintenanceBilling, createStocktake, adjustStock, deleteCategory, deleteMeasurementUnit, resetData, setAuditActor, authenticateUser, updateAdminCredentials, resetAdminPasswordWithRecovery, ensureAdminRecoveryCode, hasAdminRecoveryKey, getAdminCredentials, hasAdmin, hasState, createAdmin, listBackups, exportBackupStates, restoreBackup, info, close: () => sql.close() };
+return { changeCounter, loadState, getItemRecord, saveState, replaceState, saveSettings, createBackup, createSale, listHeldSales, saveHeldSale, deleteHeldSale, createSaleReturn, updateSale, deleteSale, voidSale, removeOrArchiveItem, createPurchase, createPurchaseReturn, updatePurchase, deletePurchase, getDetailedProfitReport, createSupplierPayment, createCustomerPayment, createExpense, updateExpense, voidExpense, createCashMovement, reverseCashMovement, createCashCount, updateDepartmentOpening, createDepartmentTransfer, createCardTransaction, upsertRecord, saveMaintenanceRecord, deleteMaintenanceRecord, issueMaintenancePart, returnMaintenancePart, saveMaintenanceBilling, createStocktake, adjustStock, deleteCategory, deleteMeasurementUnit, resetData, setAuditActor, authenticateUser, updateAdminCredentials, resetAdminPasswordWithRecovery, ensureAdminRecoveryCode, hasAdminRecoveryKey, getAdminCredentials, hasAdmin, hasState, createAdmin, listBackups, exportBackupStates, restoreBackup, info, close: () => sql.close() };
 }
 module.exports = { openDatabase };
