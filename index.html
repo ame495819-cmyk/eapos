@@ -975,7 +975,22 @@ if(Array.isArray(ARRAY_KEYS)&&!ARRAY_KEYS.includes('customerPayments'))ARRAY_KEY
 
 // Phase 3: supplier statements. Legacy shift rows remain loaded only for backward compatibility.
 db.supplierPayments ||= [];
-function supplierBalance(sid){const ps=db.purchases.filter(p=>String(p.supplierId)===String(sid));const gross=ps.reduce((a,p)=>a+Number(p.total||0),0);const returns=(db.purchaseReturns||[]).filter(r=>String(r.supplierId)===String(sid)).reduce((a,r)=>a+Number(r.total||0),0);const paid=ps.reduce((a,p)=>a+Number(p.paid||0),0);const credit=(db.supplierCredits||[]).filter(x=>String(x.supplierId)===String(sid)).reduce((a,x)=>a+Math.max(0,Number(x.amount||0)-Number(x.applied||0)),0);const returnedByInvoice=new Map();(db.purchaseReturns||[]).filter(r=>String(r.supplierId)===String(sid)).forEach(r=>returnedByInvoice.set(String(r.purchaseId),(returnedByInvoice.get(String(r.purchaseId))||0)+Number(r.total||0)));const netInvoiceBalance=ps.reduce((a,p)=>a+Number(p.total||0)-Math.max(Number(p.returned||0),returnedByInvoice.get(String(p.id))||0)-Number(p.paid||0),0);return {gross,returns,paid,due:Math.max(0,netInvoiceBalance),credit};}
+function supplierBalance(sid){
+  const supplier=(db.suppliers||[]).find(x=>String(x.id)===String(sid));
+  const purchases=(db.purchases||[]).filter(p=>String(p.supplierId)===String(sid));
+  const purchaseReturns=(db.purchaseReturns||[]).filter(r=>String(r.supplierId)===String(sid));
+  const gross=purchases.reduce((sum,p)=>sum+Number(p.total||0),0);
+  const returns=purchaseReturns.reduce((sum,r)=>sum+Number(r.total||0),0);
+  const paid=purchases.reduce((sum,p)=>sum+Number(p.paid||0),0);
+  const returnedByInvoice=new Map();
+  purchaseReturns.forEach(r=>returnedByInvoice.set(String(r.purchaseId),(returnedByInvoice.get(String(r.purchaseId))||0)+Number(r.total||0)));
+  const invoiceDue=purchases.reduce((sum,p)=>sum+Math.max(0,
+    Number(p.total||0)-Math.max(Number(p.returned||0),returnedByInvoice.get(String(p.id))||0)-Number(p.paid||0)),0);
+  const openingDue=Math.max(0,Number(supplier?.openingBalance||0)-Number(supplier?.openingPaid||0));
+  const credit=(db.supplierCredits||[]).filter(x=>String(x.supplierId)===String(sid))
+    .reduce((sum,x)=>sum+Math.max(0,Number(x.amount||0)-Number(x.applied||0)),0);
+  return {gross,returns,paid,due:Math.max(0,openingDue+invoiceDue-credit),credit};
+}
 function renderSupplierLedger(){if(!$('supplierLedgerRows'))return;const q=normSearch($('supplierLedgerSearch')?.value||''),f=$('supplierLedgerFrom')?.value||'',t=$('supplierLedgerTo')?.value||'';const list=db.suppliers.filter(s=>normSearch(s.name+' '+s.phone).includes(q));$('supplierLedgerRows').innerHTML=list.map(s=>{const bal=supplierBalance(s.id);return `<tr><td>${s.name}</td><td>${money(bal.gross)}</td><td>${money(bal.returns)}</td><td>${money(bal.paid)}</td><td><b>${money(bal.due)}</b></td><td><button class="btn small primary" onclick="showSupplierStatement('${s.id}')">عرض الكشف</button></td></tr>`}).join('')||'<tr><td colspan="6" class="empty">لا يوجد موردون مطابقون</td></tr>'}
 function showSupplierStatement(sid){
   const supplier=(db.suppliers||[]).find(x=>String(x.id)===String(sid));
@@ -998,9 +1013,11 @@ function showSupplierStatement(sid){
     const initial=Number(x.initialPaid||0);
     if(initial>0)events.push({date:x.date,label:'مدفوع عند تسجيل الفاتورة',debit:0,credit:initial,ref:x.id});
   });
-  supplierPayments.filter(x=>!x.initial).forEach(x=>events.push({
-    date:x.date,label:'دفعة للمورد',debit:0,credit:Number(x.amount||0),ref:x.id
-  }));
+  supplierPayments.filter(x=>!x.initial).forEach(x=>{
+    const openingPart=(x.allocations||[]).filter(a=>String(a.invoiceId)==='OPENING').reduce((sum,a)=>sum+Number(a.amount||0),0);
+    const invoicePart=Math.max(0,Number(x.amount||0)-openingPart);
+    if(invoicePart>0)events.push({date:x.date,label:'دفعة للمورد',debit:0,credit:invoicePart,ref:x.id});
+  });
   supplierOpeningEvents(events,sid,supplier);
   const day=e=>String(e.date||'').slice(0,10);
   events.sort((a,b)=>day(a).localeCompare(day(b))||String(a.ref||'').localeCompare(String(b.ref||'')));
@@ -4158,8 +4175,15 @@ function customerOpeningEvents(events,name){
   (db.customerPayments||[]).filter(p=>normSearch(p.customer)===normSearch(name)).forEach(p=>{const t=(p.allocations||[]).filter(a=>a.invoiceId==='OPENING').reduce((s,a)=>s+Number(a.amount||0),0);if(t>0)events.push({date:p.date,label:'تحصيل من الرصيد السابق',debit:0,credit:t,ref:p.id});});
 }
 function supplierOpeningEvents(events,sid,s){
-  const o=Number(s&&s.openingBalance)||0;if(!o)return;
-  events.push({date:'',label:'رصيد سابق (قبل استخدام البرنامج)',debit:o,credit:0,ref:'—'});
+  const o=Math.max(0,Number(s&&s.openingBalance)||0);
+  if(o>0)events.push({date:'',label:'رصيد سابق (قبل استخدام البرنامج)',debit:o,credit:0,ref:'—'});
+  let recorded=0;
+  (db.supplierPayments||[]).filter(p=>String(p.supplierId)===String(sid)).forEach(p=>{
+    const amount=(p.allocations||[]).filter(a=>String(a.invoiceId)==='OPENING').reduce((sum,a)=>sum+Number(a.amount||0),0);
+    if(amount>0){recorded+=amount;events.push({date:p.date||'',label:'تحصيل من الرصيد السابق',debit:0,credit:amount,ref:p.id});}
+  });
+  const legacyPaid=Math.max(0,Math.min(o,Number(s&&s.openingPaid||0))-recorded);
+  if(legacyPaid>0)events.push({date:'',label:'تحصيل سابق من الرصيد السابق',debit:0,credit:legacyPaid,ref:'OPENING'});
 }
 
 </script>
