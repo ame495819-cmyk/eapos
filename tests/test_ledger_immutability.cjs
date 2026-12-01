@@ -51,11 +51,13 @@ assert.equal(db.loadState().cashCounts.find(x => x.id === 'COUNT-1').actual, exp
 // dedicated purchase/stock-adjustment/stocktake operations may do that.
 db.upsertRecord('items', { ...db.loadState().items.find(x => x.id === 'I1'), name: 'صنف معدل', qty: 999, cost: 999, avgCost: 777, price: 55 });
 const protectedItem = db.loadState().items.find(x => x.id === 'I1');
-assert.equal(protectedItem.qty, 6, 'generic item edit cannot change stock quantity');
+assert.equal(protectedItem.qty, 7, 'generic item edit cannot change stock quantity');
 assert.equal(protectedItem.cost, 10, 'generic item edit cannot change purchase cost');
 assert.equal(protectedItem.avgCost, 10, 'generic item edit cannot change average purchase cost');
 assert.equal(protectedItem.price, 55, 'generic item edit may still change sale price');
 assert.ok(db.loadState().auditLog.some(e => e.action === 'item_master_stock_edit_blocked'), 'blocked stock/cost edits are audited');
+db.upsertRecord('items', { ...protectedItem, baseUnit: 'كرتونة' });
+assert.equal(db.loadState().items.find(x => x.id === 'I1').baseUnit, 'قطعة', 'unit conversion cannot be redefined after item history exists');
 
 // Item history and non-zero stock force archive, never physical deletion.
 const itemResult = db.removeOrArchiveItem('I1');
