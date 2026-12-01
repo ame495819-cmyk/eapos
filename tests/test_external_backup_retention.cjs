@@ -1,6 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
+const fsSync = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const backups = require('../src/external-backups.cjs');
@@ -8,7 +9,9 @@ const backups = require('../src/external-backups.cjs');
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'eapos-external-backups-'));
   try {
     if (process.platform === 'win32') {
-      const nonSystemRoot = ['D:\\\\', 'E:\\\\', 'F:\\\\'].find(root => fs.existsSync(root));
+      const nonSystemDrive = ['D:', 'E:', 'F:'].find(root => fsSync.existsSync(root + path.sep));
+      const nonSystemRoot = nonSystemDrive ? nonSystemDrive + path.sep : null;
+      const systemRoot = path.parse(process.env.SystemRoot || 'C:\\Windows').root;
       if (nonSystemRoot) {
         const userDataDirectory = path.join(nonSystemRoot, 'EaPOS-CI-Test', 'user-data');
         const installDirectory = path.join(nonSystemRoot, 'EaPOS-CI-Test', 'install');
@@ -24,10 +27,10 @@ const backups = require('../src/external-backups.cjs');
         }), /خارج مجلد تثبيت البرنامج/, 'external backups cannot be placed inside the install directory');
       }
       await assert.rejects(() => backups.setDirectory({
-        directory: 'C:\\\\EaPOS_Backups',
+        directory: path.join(systemRoot, 'EaPOS_Backups'),
         configPath: path.join(directory, 'backup-settings.json'),
-        userDataDirectory: path.join(nonSystemRoot || 'D:\\\\', 'user-data'),
-        installDirectory: path.join(nonSystemRoot || 'D:\\\\', 'install')
+        userDataDirectory: path.join(nonSystemRoot || systemRoot, 'user-data'),
+        installDirectory: path.join(nonSystemRoot || systemRoot, 'install')
       }), /قرص غير C/, 'external backups must not be stored on the system drive');
     }
     const state = { items: [], sales: [], settings: {}, categories: [] };
