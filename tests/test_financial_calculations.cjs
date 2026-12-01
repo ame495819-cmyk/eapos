@@ -123,6 +123,12 @@ const helper = matches[matches.length - 1][0];
 const uiBalance = vm.runInNewContext(`${helper}; supplierBalance('SUP1')`, { db: s });
 assert.equal(uiBalance.due, 32, 'supplier ledger UI must not subtract supplierCredits twice');
 assert.equal(uiBalance.credit, 0, 'fully applied supplier credit must not remain available');
+// A later payment may still net the invoice's negative balance, but must not
+// increment the same supplier-credit tracking row a second time.
+db.createSupplierPayment({ id: 'SP2', supplierId: 'SUP1', amount: 32, date: now });
+s = db.loadState();
+assert.equal(s.supplierCredits.find(x => x.purchaseId === 'P1').applied, 18, 'supplier credit cannot be marked applied more than its original amount');
+assert.equal(s.purchases.filter(x => x.supplierId === 'SUP1').reduce((a,x)=>a+x.total-(x.returned||0)-(x.paid||0),0), 0, 'second payment settles the remaining net supplier balance without duplicating credit');
 // Editing/deleting invoices with allocated payments must be blocked instead of silently orphaning ledger rows.
 const p2ForGuard = db.loadState().purchases.find(x => x.id === 'P2');
 assert((db.loadState().supplierPayments.find(x => x.id === 'SP1').allocations || []).some(a => a.invoiceId === 'P2'), 'supplier payment is allocated to P2');
