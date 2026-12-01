@@ -977,192 +977,58 @@ if(Array.isArray(ARRAY_KEYS)&&!ARRAY_KEYS.includes('customerPayments'))ARRAY_KEY
 db.supplierPayments ||= [];
 function supplierBalance(sid){const ps=db.purchases.filter(p=>String(p.supplierId)===String(sid));const gross=ps.reduce((a,p)=>a+Number(p.total||0),0);const returns=(db.purchaseReturns||[]).filter(r=>String(r.supplierId)===String(sid)).reduce((a,r)=>a+Number(r.total||0),0);const paid=ps.reduce((a,p)=>a+Number(p.paid||0),0);const credit=(db.supplierCredits||[]).filter(x=>String(x.supplierId)===String(sid)).reduce((a,x)=>a+Math.max(0,Number(x.amount||0)-Number(x.applied||0)),0);const returnedByInvoice=new Map();(db.purchaseReturns||[]).filter(r=>String(r.supplierId)===String(sid)).forEach(r=>returnedByInvoice.set(String(r.purchaseId),(returnedByInvoice.get(String(r.purchaseId))||0)+Number(r.total||0)));const netInvoiceBalance=ps.reduce((a,p)=>a+Number(p.total||0)-Math.max(Number(p.returned||0),returnedByInvoice.get(String(p.id))||0)-Number(p.paid||0),0);return {gross,returns,paid,due:Math.max(0,netInvoiceBalance),credit};}
 function renderSupplierLedger(){if(!$('supplierLedgerRows'))return;const q=normSearch($('supplierLedgerSearch')?.value||''),f=$('supplierLedgerFrom')?.value||'',t=$('supplierLedgerTo')?.value||'';const list=db.suppliers.filter(s=>normSearch(s.name+' '+s.phone).includes(q));$('supplierLedgerRows').innerHTML=list.map(s=>{const bal=supplierBalance(s.id);return `<tr><td>${s.name}</td><td>${money(bal.gross)}</td><td>${money(bal.returns)}</td><td>${money(bal.paid)}</td><td><b>${money(bal.due)}</b></td><td><button class="btn small primary" onclick="showSupplierStatement('${s.id}')">عرض الكشف</button></td></tr>`}).join('')||'<tr><td colspan="6" class="empty">لا يوجد موردون مطابقون</td></tr>'}
-function showSupplierStatement(sid){const s=db.suppliers.find(x=>x.id===sid);if(!s)return;const f=$('supplierLedgerFrom')?.value||'',t=$('supplierLedgerTo')?.value||'',events=[];db.purchases.filter(x=>x.supplierId===sid).forEach(x=>events.push({date:x.date,label:'فاتورة شراء',debit:Number(x.total||0),credit:0,ref:x.id}));(db.purchaseReturns||[]).filter(x=>x.supplierId===sid).forEach(x=>events.push({date:x.date,label:'مرتجع شراء',debit:0,credit:Number(x.total||0),ref:x.id}));db.supplierPayments.filter(x=>x.supplierId===sid&&!x.initial).forEach(x=>events.push({date:x.date,label:'دفعة للمورد',debit:0,credit:Number(x.amount||0),ref:x.id}));events.sort((a,b)=>String(a.date).localeCompare(String(b.date)));const dateKey=x=>String(x.date||'').slice(0,10);let balance=0;const prior= f ? events.filter(x=>!dateKey(x)||dateKey(x)<f).reduce((n,x)=>n+Number(x.debit||0)-Number(x.credit||0),0) : 0;const rows=events.filter(x=>(!f||dateKey(x)>=f)&&(!t||dateKey(x)<=t));if(f&&Math.abs(prior)>0.009)rows.unshift({date:f,label:'رصيد مرحل من قبل الفترة',debit:Math.max(0,prior),credit:Math.max(0,-prior),ref:'OPENING-BALANCE'});$('supplierStatementTitle').textContent='كشف حساب: '+s.name;$('supplierStatementRows').innerHTML=rows.map(x=>{balance+=x.debit-x.credit;return `<tr><td>${String(x.date||'').slice(0,10)}</td><td>${x.label}</td><td>${money(x.debit)}</td><td>${money(x.credit)}</td><td>${money(balance)}</td><td>${x.ref}</td></tr>`}).join('')||'<tr><td colspan="6" class="empty">لا توجد حركات في الفترة</td></tr>';$('supplierStatement').style.display='block'}
-let quoteCart=[];
-window.openQuotation=function(id=null){const old=(db.quotations||[]).find(x=>x.id===id);quoteCart=old?JSON.parse(JSON.stringify(old.items||[])):[];const customers=(db.customers||[]).map(c=>`<option value="${escapeHtml(c.name)}">`).join('');
- modal(old?'تعديل عرض سعر':'إنشاء عرض سعر',`<div class="formgrid"><div class="field span2"><label>اسم العميل *</label><input id="qCustomer" list="qCustomers" value="${escapeHtml(old?.customer||'')}" placeholder="اختر أو اكتب اسم العميل"><datalist id="qCustomers">${customers}</datalist></div><div class="field"><label>تاريخ العرض</label><input id="qDate" type="date" value="${String(old?.date||new Date().toISOString()).slice(0,10)}"></div><div class="field"><label>صلاحية العرض (أيام)</label><input id="qValidity" type="number" min="1" step="1" value="${Number(old?.validDays)||7}"></div><div class="field span2"><label>بحث عن صنف</label><input id="qSearch" placeholder="الاسم أو الكود أو الباركود" oninput="searchQuoteItems()"><div id="qResults"></div></div><div class="field span2"><label>ملاحظات</label><input id="qNotes" value="${escapeHtml(old?.notes||'')}" placeholder="ملاحظات العرض"></div></div><div id="qCart" class="tablewrap" style="margin-top:12px"></div><div class="totals"><div class="totalbig" id="qTotal">0.00 ج.م</div></div>`,`<button class="btn" onclick="closeModal()">إلغاء</button><button class="btn primary" onclick="saveQuotation('${old?.id||''}')">حفظ عرض السعر</button>`);renderQuoteCart();};
-window.searchQuoteItems=function(){const raw=$('qSearch')?.value||'',q=normSearch(raw);const arr=(db.items||[]).filter(x=>!x.archived&&normSearch([x.name,x.code,x.barcode].join(' ')).includes(q)).slice(0,10);$('qResults').innerHTML=arr.map(x=>`<button class="btn small" style="margin:3px" onclick="addQuoteItem('${x.id}')">${escapeHtml(x.name)} — ${money(x.price)}</button>`).join('');};
-window.addQuoteItem=function(id){const it=db.items.find(x=>String(x.id)===String(id));if(!it)return;const line=quoteCart.find(x=>String(x.id)===String(id));if(line)line.qty=Number(line.qty)+1;else quoteCart.push({id:it.id,name:it.name,qty:1,price:Number(it.price)||0,cost:Number(it.cost)||0,unit:it.baseUnit||'قطعة',unitFactor:1});renderQuoteCart();if($('qSearch'))$('qSearch').value='';if($('qResults'))$('qResults').innerHTML='';};
-window.renderQuoteCart=function(){const el=$('qCart');if(!el)return;el.innerHTML=quoteCart.length?`<table><thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th><th></th></tr></thead><tbody>${quoteCart.map((x,i)=>`<tr><td>${escapeHtml(x.name)}</td><td><input type="number" min="0.000001" step="any" value="${x.qty}" onchange="quoteCart[${i}].qty=Math.max(0.000001,Number(this.value)||0.000001);renderQuoteCart()" style="width:85px"></td><td><input type="number" min="0" step="any" value="${x.price}" onchange="quoteCart[${i}].price=Math.max(0,Number(this.value)||0);renderQuoteCart()" style="width:100px"></td><td>${money(Number(x.qty)*Number(x.price))}</td><td><button class="btn small red" onclick="quoteCart.splice(${i},1);renderQuoteCart()">×</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty">لم تتم إضافة أصناف بعد</div>';const total=quoteCart.reduce((n,x)=>n+Number(x.qty)*Number(x.price),0);if($('qTotal'))$('qTotal').textContent=money(total);};
-window.saveQuotation=async function(id){const customer=$('qCustomer')?.value.trim();if(!customer)return toast('اكتب اسم العميل');if(!quoteCart.length)return toast('أضف صنفًا واحدًا على الأقل');const total=Number(quoteCart.reduce((n,x)=>n+Number(x.qty)*Number(x.price),0).toFixed(2));const record={id:id||nextId('Q',db.quotations||[]),customer,date:$('qDate')?.value||new Date().toISOString().slice(0,10),validDays:Math.max(1,Number($('qValidity')?.value)||7),notes:$('qNotes')?.value||'',items:JSON.parse(JSON.stringify(quoteCart)),subtotal:total,total,status:'مفتوح',createdAt:new Date().toISOString()};try{await window.eaposNative.upsertRecord('quotations',record);const state=await window.eaposNative.loadState();db.quotations=state.quotations||[];closeModal();renderQuotations();toast('تم حفظ عرض السعر دون التأثير على المخزون');}catch(err){toast('تعذر حفظ عرض السعر: '+err.message);}};
-window.renderQuotations=function(){const el=$('quoteRows');if(!el)return;const q=normSearch($('quoteSearch')?.value||'');const rows=(db.quotations||[]).filter(x=>normSearch([x.id,x.customer].join(' ')).includes(q)).slice().reverse();el.innerHTML=rows.map(x=>`<tr><td>${escapeHtml(x.id)}</td><td>${escapeHtml(String(x.date||'').slice(0,10))}</td><td>${escapeHtml(x.customer||'')}</td><td>${(x.items||[]).length}</td><td>${money(x.total)}</td><td>${escapeHtml(x.status||'مفتوح')}</td><td><button class="btn small" onclick="openQuotation('${x.id}')">تعديل</button> <button class="btn small" onclick="printQuotation('${x.id}')">طباعة</button> <button class="btn small green" onclick="convertQuotationToSale('${x.id}')">تحويل لبيع</button></td></tr>`).join('')||'<tr><td colspan="7" class="empty">لا توجد عروض أسعار</td></tr>';};
-window.printQuotation=function(id){const q=(db.quotations||[]).find(x=>x.id===id);if(!q)return;const lines=(q.items||[]).map(x=>`<tr><td>${escapeHtml(x.name)}</td><td>${x.qty}</td><td>${money(x.price)}</td><td>${money(Number(x.qty)*Number(x.price))}</td></tr>`).join('');const html=`<html dir="rtl"><meta charset="utf-8"><body style="font-family:Tahoma;padding:24px"><h2>${escapeHtml(db.settings.shopName||'EaPOS')}</h2><h3>عرض سعر رقم ${escapeHtml(q.id)}</h3><p>العميل: ${escapeHtml(q.customer)}</p><p>التاريخ: ${escapeHtml(q.date)} — صالح لمدة ${q.validDays||7} أيام</p><table style="width:100%;border-collapse:collapse" border="1" cellpadding="8"><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr>${lines}</table><h3>الإجمالي: ${money(q.total)}</h3><p>${escapeHtml(q.notes||'')}</p>`;if(window.eaposNative?.printHtml)window.eaposNative.printHtml({html,printerName:db.settings?.receiptPrinter||'',pageSize:db.settings?.receiptWidth||'A4',copies:1}).catch(e=>toast(e.message));else printWin(html);};
-window.convertQuotationToSale=function(id){const q=(db.quotations||[]).find(x=>x.id===id);if(!q)return;window.currentQuoteId=id;cart=JSON.parse(JSON.stringify(q.items||[]));$('saleCustomer').value=q.customer||'';if($('saleDate'))$('saleDate').value=new Date().toISOString().slice(0,10);renderCart();closeModal();go('sales');toast('تم نقل أصناف عرض السعر إلى فاتورة البيع؛ راجع الكميات والأسعار ثم أتمم البيع');};
-
-window.renderUsers=function(){
-  if(!$('userRows'))return; db.users ||= [];
-  const yn=v=>v?'✓':'—';
-  $('userRows').innerHTML=db.users.map(u=>`<tr><td><b>${escapeHtml(u.username)}</b></td><td>${escapeHtml(u.name||u.username)}</td><td>${u.role==='admin'?'مدير':u.role==='cashier'?'كاشير':u.role==='inventory'?'مخزن':'محاسب'}${u.disabled?' — موقوف':''}</td><td>${yn(u.permissions?.canSell)}</td><td>${yn(u.permissions?.canPurchase)}</td><td>${yn(u.permissions?.canManageItems)}</td><td>${yn(u.permissions?.canViewReports)}</td><td><button class="btn small" onclick="openUserModal('${u.id}')">تعديل</button> ${u.role==='admin'?'':(u.disabled?`<button class="btn small green" onclick="enableUser('${u.id}')">تفعيل</button>`:`<button class="btn small red" onclick="deleteUser('${u.id}')">إيقاف</button>`)}</td></tr>`).join('')||'<tr><td colspan="8" class="empty">لا يوجد مستخدمون</td></tr>';
-};
-window.openUserModal=function(id=null){
-  const u=(db.users||[]).find(x=>x.id===id)||{}, isAdmin=u.role==='admin';
-  const perms=u.permissions||{};
-  const check=(id,label,key)=>`<label style="display:flex;align-items:center;gap:7px;margin:4px 0"><input type="checkbox" id="${id}" ${perms[key]?'checked':''} style="width:auto">${label}</label>`;
-  modal(isAdmin?'تعديل حساب المدير':(u.id?'تعديل مستخدم':'إضافة مستخدم'),`<div class="formgrid">
-    <div class="field"><label>اسم المستخدم</label><input id="uUsername" value="${escapeHtml(u.username||'')}" maxlength="40" placeholder="اسم المستخدم"></div>
-    <div class="field"><label>الاسم الظاهر</label><input id="uName" value="${escapeHtml(u.name||'')}" placeholder="اسم الموظف"></div>
-    <div class="field"><label>الدور</label><select id="uRole" ${isAdmin?'disabled':''}>${isAdmin?'<option value="admin" selected>مدير</option>':''}<option value="cashier" ${u.role==='cashier'?'selected':''}>كاشير</option><option value="inventory" ${u.role==='inventory'?'selected':''}>مسؤول مخزن</option><option value="accountant" ${u.role==='accountant'?'selected':''}>محاسب</option></select></div>
-    <div class="field"><label>${u.id?'كلمة مرور جديدة (اتركها فارغة دون تغيير)':'كلمة المرور'}</label><input id="uPassword" type="password" minlength="4" autocomplete="new-password" placeholder="4 أحرف على الأقل"></div>
-    <div class="field span2"><b>الصلاحيات</b><div class="formgrid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-top:8px">
-      ${check('permSell','البيع','canSell')}${check('permPurchase','الشراء','canPurchase')}${check('permReturn','المرتجعات','canReturn')}${check('permDiscount','السماح بالخصم','canDiscount')}${check('permItems','إدارة الأصناف والمخزن','canManageItems')}${check('permExpenses','الخزنة والمصروفات','canManageExpenses')}${check('permReports','التقارير','canViewReports')}${check('permSettings','الإعدادات والمستخدمون','canManageSettings')}
-    </div></div><p class="muted span2" style="font-size:11px">كلمات المرور تحفظ بصيغة مشفّرة ولا يمكن عرضها. المدير لديه كل الصلاحيات.</p>
-  </div>`,`<button class="btn" onclick="closeModal()">إلغاء</button><button class="btn primary" onclick="saveUserModal('${u.id||''}')">حفظ</button>`);
-  const presets={cashier:{canSell:true,canPurchase:false,canReturn:false,canDiscount:false,canManageItems:false,canManageExpenses:false,canViewReports:false,canManageSettings:false},inventory:{canSell:false,canPurchase:true,canReturn:false,canDiscount:false,canManageItems:true,canManageExpenses:false,canViewReports:false,canManageSettings:false},accountant:{canSell:false,canPurchase:true,canReturn:false,canDiscount:false,canManageItems:false,canManageExpenses:true,canViewReports:true,canManageSettings:false}};
-  const keys={canSell:'permSell',canPurchase:'permPurchase',canReturn:'permReturn',canDiscount:'permDiscount',canManageItems:'permItems',canManageExpenses:'permExpenses',canViewReports:'permReports',canManageSettings:'permSettings'};
-  const applyPreset=role=>{const preset=presets[role]||presets.cashier;Object.entries(keys).forEach(([k,id])=>{const el=$(id);if(el)el.checked=!!preset[k];});};
-  if(!u.id&&!isAdmin)applyPreset('cashier');
-  if($('uRole'))$('uRole').onchange=()=>applyPreset($('uRole').value);
-};
-window.saveUserModal=async function(id){
-  const username=String($('uUsername')?.value||'').trim(),name=String($('uName')?.value||'').trim(),password=$('uPassword')?.value||'',role=id&&(db.users||[]).find(x=>x.id===id)?.role==='admin'?'admin':$('uRole')?.value||'cashier';
-  if(!username)return toast('اسم المستخدم مطلوب'); if(!id&&!password)return toast('كلمة المرور مطلوبة للمستخدم الجديد');
-  const permissions={canSell:role==='admin'||!!$('permSell')?.checked,canPurchase:role==='admin'||!!$('permPurchase')?.checked,canReturn:role==='admin'||!!$('permReturn')?.checked,canDiscount:role==='admin'||!!$('permDiscount')?.checked,canManageItems:role==='admin'||!!$('permItems')?.checked,canManageExpenses:role==='admin'||!!$('permExpenses')?.checked,canViewReports:role==='admin'||!!$('permReports')?.checked,canManageSettings:role==='admin'||!!$('permSettings')?.checked};
-  const record={id:id||nextId('USR',db.users||[]),username,name:name||username,role,permissions}; if(password)record.password=password;
-  try{await window.eaposNative.upsertRecord('users',record);const state=await window.eaposNative.loadState();db.users=state.users||[];closeModal();renderUsers();toast('تم حفظ المستخدم والصلاحيات');}catch(err){toast('تعذر حفظ المستخدم: '+err.message);}
-};
-window.deleteUser=async function(id){const target=(db.users||[]).find(x=>x.id===id);if(!target||target.role==='admin')return toast('لا يمكن إيقاف حساب المدير');if(!confirm('إيقاف هذا المستخدم ومنعه من تسجيل الدخول؟'))return;try{await window.eaposNative.upsertRecord('users',{...target,disabled:true});db.users=db.users.map(x=>x.id===id?{...x,disabled:true}:x);renderUsers();toast('تم إيقاف المستخدم مع الاحتفاظ بسجله');}catch(err){toast('تعذر إيقاف المستخدم: '+err.message);}};
-window.enableUser=async function(id){const target=(db.users||[]).find(x=>x.id===id);if(!target||target.role==='admin')return;try{await window.eaposNative.upsertRecord('users',{...target,disabled:false});db.users=db.users.map(x=>x.id===id?{...x,disabled:false}:x);renderUsers();toast('تم تفعيل المستخدم');}catch(err){toast('تعذر تفعيل المستخدم: '+err.message);}};
-
-const _renderAllPhase3=renderAll;renderAll=function(){_renderAllPhase3();renderSupplierLedger();renderUsers();};
-
-</script>
-<script>
-// Electron on Windows: after a native alert()/confirm()/prompt() closes, the page keeps no keyboard focus until the user
-// clicks it, so F2/Esc/F5... appear dead. Ask the main process to hand focus back to the page after every native dialog.
-(function(){
-  for (const name of ['alert','confirm','prompt']) {
-    const original = window[name];
-    if (typeof original !== 'function') continue;
-    window[name] = function(...args) {
-      const result = original.apply(window, args);
-      setTimeout(() => { try { window.eaposNative?.refocus?.(); } catch {} }, 0);
-      return result;
-    };
+function showSupplierStatement(sid){
+  const supplier=(db.suppliers||[]).find(x=>String(x.id)===String(sid));
+  if(!supplier)return;
+  const from=$('supplierLedgerFrom')?.value||'';
+  const to=$('supplierLedgerTo')?.value||'';
+  const events=[];
+  (db.purchases||[]).filter(x=>String(x.supplierId)===String(sid)).forEach(x=>events.push({
+    date:x.date,label:'فاتورة شراء '+x.id,debit:Number(x.total||0),credit:0,ref:x.id
+  }));
+  (db.purchaseReturns||[]).filter(x=>String(x.supplierId)===String(sid)).forEach(x=>events.push({
+    date:x.date,label:'مرتجع شراء',debit:0,credit:Number(x.total||0),ref:x.id
+  }));
+  const supplierPayments=(db.supplierPayments||[]).filter(x=>String(x.supplierId)===String(sid));
+  const recordedLater=supplierPayments.filter(x=>!x.initial).reduce((sum,x)=>sum+Number(x.amount||0),0);
+  const explicitInitial=(db.purchases||[]).filter(x=>String(x.supplierId)===String(sid)).reduce((sum,x)=>sum+Number(x.initialPaid||0),0);
+  const legacyInitial=Math.max(0,(db.purchases||[]).filter(x=>String(x.supplierId)===String(sid)).reduce((sum,x)=>sum+Number(x.paid||0),0)-recordedLater-explicitInitial);
+  if(legacyInitial>0)events.push({date:'',label:'مدفوعات سابقة غير مفصلة',debit:0,credit:legacyInitial,ref:'LEGACY'});
+  (db.purchases||[]).filter(x=>String(x.supplierId)===String(sid)).forEach(x=>{
+    const initial=Number(x.initialPaid||0);
+    if(initial>0)events.push({date:x.date,label:'مدفوع عند تسجيل الفاتورة',debit:0,credit:initial,ref:x.id});
+  });
+  supplierPayments.filter(x=>!x.initial).forEach(x=>events.push({
+    date:x.date,label:'دفعة للمورد',debit:0,credit:Number(x.amount||0),ref:x.id
+  }));
+  supplierOpeningEvents(events,sid,supplier);
+  const day=e=>String(e.date||'').slice(0,10);
+  events.sort((a,b)=>day(a).localeCompare(day(b))||String(a.ref||'').localeCompare(String(b.ref||'')));
+  let broughtForward=0;
+  if(from){
+    broughtForward=events.filter(e=>!day(e)||day(e)<from).reduce((sum,e)=>sum+Number(e.debit||0)-Number(e.credit||0),0);
   }
-})();
-</script>
-
-<script>
-/* بيانات تجريبية: محل كهرباء وكاميرات مراقبة */
-function loadElectricDemo(){
- const I=(n,b,c,p,q,m)=>({name:n,barcode:b,cost:c,price:p,qty:q,min:m});
- const items=[
-  I('كاميرا مراقبة داخلية 2 ميجا Dahua','6224001000011',420,560,24,6),
-  I('كاميرا مراقبة خارجية 2 ميجا Hikvision','6224001000028',520,690,30,8),
-  I('كاميرا 5 ميجا ليلية ملونة','6224001000035',780,980,12,4),
-  I('كاميرا واي فاي لاسلكية PTZ','6224001000042',650,850,10,3),
-  I('جهاز تسجيل DVR 4 قنوات','6224001000059',950,1250,8,3),
-  I('جهاز تسجيل DVR 8 قنوات','6224001000066',1450,1850,6,2),
-  I('جهاز تسجيل NVR 16 قناة','6224001000073',2800,3500,3,1),
-  I('هارد ديسك مراقبة 1 تيرا','6224001000080',1350,1650,9,3),
-  I('هارد ديسك مراقبة 2 تيرا','6224001000097',2000,2450,5,2),
-  I('باور سبلاي كاميرات 12 فولت 5 أمبير','6224001000103',110,165,40,10),
-  I('باور سبلاي 8 كاميرات 12 فولت 10 أمبير','6224001000110',230,330,15,5),
-  I('كابل كاميرات Cat6 (بالمتر)','6224001000127',9,14,600,150),
-  I('كابل كاميرات كواكسيال + كهرباء (بالمتر)','6224001000134',11,17,450,100),
-  I('وصلات BNC (عبوة 10)','6224001000141',35,55,50,10),
-  I('وصلة RJ45 Cat6 (عبوة 100)','6224001000158',140,210,12,3),
-  I('سويتش شبكة POE 8 منافذ','6224001000165',620,820,7,2),
-  I('كابل كهرباء 2.5 مم نحاس 100 متر','6224002000014',1450,1750,18,5),
-  I('كابل كهرباء 1.5 مم نحاس 100 متر','6224002000021',950,1180,22,6),
-  I('كابل كهرباء 4 مم نحاس 100 متر','6224002000038',2300,2750,8,3),
-  I('قاطع كهرباء 16 أمبير','6224002000045',55,85,60,15),
-  I('قاطع كهرباء 32 أمبير','6224002000052',70,105,45,12),
-  I('قاطع تفاضلي 40 أمبير','6224002000069',320,430,14,4),
-  I('لوحة توزيع 12 خط','6224002000076',280,390,10,3),
-  I('مفتاح إنارة مفرد','6224002000083',22,38,120,30),
-  I('بريزة كهرباء مزدوجة','6224002000090',28,45,100,25),
-  I('لمبة LED 12 وات','6224002000106',16,28,200,50),
-  I('كشاف LED خارجي 50 وات','6224002000113',95,150,35,8),
-  I('وصلة كهرباء 5 متر 4 فتحات','6224002000120',75,120,28,8),
-  I('شريط عازل كهرباء','6224002000137',8,14,150,40),
-  I('محول جرس + جرس باب','6224002000144',65,105,20,5)
- ];
- const suppliers=[
-  {name:'شركة النور للمعدات الكهربائية',person:'أ/ محمود فتحي',phone:'01012345601',address:'شارع الجيش، القاهرة',note:'مورد كابلات وقواطع'},
-  {name:'الأمان لأنظمة المراقبة',person:'م/ طارق سعيد',phone:'01123456702',address:'العتبة، القاهرة',note:'كاميرات وأجهزة تسجيل'},
-  {name:'الدلتا للإضاءة',person:'أ/ جمال حسن',phone:'01234567803',address:'المنصورة، الدقهلية',note:'لمبات وكشافات LED'},
-  {name:'المتحدة لتوزيع الهارديسك والإكسسوارات',person:'أ/ هشام رضا',phone:'01534567904',address:'عابدين، القاهرة',note:'هارد ديسك ومستلزمات تركيب'},
-  {name:'الشرق للكابلات والأسلاك',person:'أ/ سامي عادل',phone:'01098765405',address:'شبرا الخيمة، القليوبية',note:'كابلات نحاس وكواكسيال'}
- ];
- const customers=[
-  {name:'مطعم السلطان',phone:'01011112201',note:'عميل شركات - تركيب 8 كاميرات'},
-  {name:'م/ أحمد عبد الله',phone:'01122223302',note:'مقاول كهرباء - جملة'},
-  {name:'صيدلية الشفاء',phone:'01233334403',note:'عميل صيانة كاميرات'},
-  {name:'مدرسة المستقبل الخاصة',phone:'01544445504',note:'عميل شركات'},
-  {name:'الحاج إبراهيم محمد',phone:'01055556605',note:'عميل أفراد'},
-  {name:'ورشة الفتح للنجارة',phone:'01166667706',note:'تركيب لوحات وإنارة'}
- ];
- const today=new Date().toISOString().slice(0,10);
- const maintenance=[
-  {customer:'صيدلية الشفاء',phone:'01233334403',address:'شارع النصر، مدينة نصر',fault:'جهاز DVR لا يعمل ولا يظهر صورة'},
-  {customer:'الحاج إبراهيم محمد',phone:'01055556605',address:'المعادي، القاهرة',fault:'كاميرا خارجية الصورة مشوشة'},
-  {customer:'مطعم السلطان',phone:'01011112201',address:'مصر الجديدة',fault:'باور سبلاي محروق'}
- ];
- const technicians=[
-  {name:'مدرسة المستقبل الخاصة',phone:'01544445504',address:'6 أكتوبر، الجيزة',fault:'تركيب 12 كاميرا وجهاز NVR'},
-  {name:'ورشة الفتح للنجارة',phone:'01166667706',address:'العبور',fault:'تمديد كهرباء ولوحة توزيع'},
-  {name:'م/ أحمد عبد الله',phone:'01122223302',address:'التجمع الخامس',fault:'معاينة وتركيب إنارة خارجية'}
- ];
- let added={items:0,suppliers:0,customers:0,maintenance:0,technicians:0};
- const has=(arr,key,val)=>arr.some(x=>normSearch(x[key])===normSearch(val));
- items.forEach((x,i)=>{if(has(db.items,'barcode',x.barcode)||has(db.items,'name',x.name))return;db.items.push({id:nextId('IT',db.items),code:'EL'+String(i+1).padStart(3,'0'),...x});added.items++});
- suppliers.forEach(x=>{if(has(db.suppliers,'name',x.name))return;db.suppliers.push({id:nextId('SUP',db.suppliers),...x});added.suppliers++});
- customers.forEach(x=>{if(has(db.customers,'name',x.name))return;db.customers.push({id:nextId('C',db.customers),...x});added.customers++});
- maintenance.forEach(x=>{if(db.maintenance.some(a=>a.customer===x.customer&&a.fault===x.fault))return;db.maintenance.push({id:nextId('M',db.maintenance),...x,faultDate:today,date:new Date().toISOString()});added.maintenance++});
- technicians.forEach(x=>{if(db.technicians.some(a=>a.name===x.name&&a.fault===x.fault))return;db.technicians.push({id:nextId('T',db.technicians),...x,date:today});added.technicians++});
- persist();renderAll();
- toast(`تمت إضافة ${added.items} صنف و${added.customers} عميل و${added.suppliers} مورد و${added.maintenance+added.technicians} شغل`);
+  const periodEvents=events.filter(e=>{
+    const date=day(e);
+    if(from&&(!date||date<from))return false;
+    if(to&&date&&date>to)return false;
+    return true;
+  });
+  const rows=[];
+  if(from&&Math.abs(broughtForward)>0.009)rows.push({
+    date:from,label:'رصيد مرحل من قبل الفترة',
+    debit:broughtForward>0?broughtForward:0,
+    credit:broughtForward<0?-broughtForward:0,ref:'—'
+  });
+  rows.push(...periodEvents);
+  let balance=0;
+  $('supplierStatementTitle').textContent='كشف حساب: '+supplier.name;
+  $('supplierStatementRows').innerHTML=rows.map(event=>{
+    balance+=Number(event.debit||0)-Number(event.credit||0);
+    return `<tr><td>${day(event)}</td><td>${escapeHtml(event.label)}</td><td>${money(event.debit)}</td><td>${money(event.credit)}</td><td>${money(balance)}</td><td>${escapeHtml(event.ref||'')}</td></tr>`;
+  }).join('')||'<tr><td colspan="6" class="empty">لا توجد حركات في الفترة</td></tr>';
+  $('supplierStatement').style.display='block';
 }
-</script>
-
-<script>
-/* EaPOS usability + accurate credit allocation upgrade */
-function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function invoiceDuePurchase(p){return Math.max(0,Number(p.total||0)-Number(p.returned||0)-Number(p.paid||0));}
-function invoiceDueSale(x){return Math.max(0,Number(x.total||0)-Number(x.returned||0)-Number(x.paid||0));}
-function supplierBalance(sid){const ps=db.purchases.filter(p=>String(p.supplierId)===String(sid));const gross=ps.reduce((a,p)=>a+Number(p.total||0),0);const returns=(db.purchaseReturns||[]).filter(r=>String(r.supplierId)===String(sid)).reduce((a,r)=>a+Number(r.total||0),0);const paid=ps.reduce((a,p)=>a+Number(p.paid||0),0);const credit=(db.supplierCredits||[]).filter(x=>String(x.supplierId)===String(sid)).reduce((a,x)=>a+Math.max(0,Number(x.amount||0)-Number(x.applied||0)),0);const returnedByInvoice=new Map();(db.purchaseReturns||[]).filter(r=>String(r.supplierId)===String(sid)).forEach(r=>returnedByInvoice.set(String(r.purchaseId),(returnedByInvoice.get(String(r.purchaseId))||0)+Number(r.total||0)));const netInvoiceBalance=ps.reduce((a,p)=>a+Number(p.total||0)-Math.max(Number(p.returned||0),returnedByInvoice.get(String(p.id))||0)-Number(p.paid||0),0);return {gross,returns,paid,due:Math.max(0,netInvoiceBalance),credit};}
-function supplierDue(sid){return supplierBalance(sid).due;}
-function customerDueByName(name){const sales=db.sales.filter(x=>normSearch(x.customer)===normSearch(name));const total=sales.reduce((a,x)=>a+Math.max(0,Number(x.total||0)-Number(x.returned||0)),0);const paid=sales.reduce((a,x)=>a+Math.min(Math.max(0,Number(x.total||0)-Number(x.returned||0)),Number(x.paid||0)),0);const credit=(db.customerCredits||[]).filter(x=>normSearch(x.customer)===normSearch(name)).reduce((a,x)=>a+Math.max(0,Number(x.amount||0)-Number(x.applied||0)),0);return {total,paid:Math.min(total,paid),due:Math.max(0,total-paid-credit),credit};}
-function supplierPayment(id){const s=db.suppliers.find(x=>x.id===id);if(!s)return;const invoices=db.purchases.filter(p=>p.supplierId===id&&invoiceDuePurchase(p)>0).sort((a,b)=>String(a.date).localeCompare(String(b.date)));modal('تسجيل دفعة — '+s.name,`<div class="formgrid">${field('المبلغ','payAmount','0','number')}${field('التاريخ','payDate','','date',new Date().toISOString().slice(0,10))}<div class="field full"><label>تخصيص الدفعة</label><select id="payInvoice"><option value="auto">تلقائي — أقدم فاتورة أولًا</option>${invoices.map(p=>`<option value="${p.id}">${p.id} — متبقي ${money(invoiceDuePurchase(p))}</option>`).join('')}</select></div>${field('ملاحظات','payNote','اختياري')}</div><p>إجمالي المستحق: <b>${money(supplierDue(id))}</b></p><p class="muted">لو اخترت التلقائي، البرنامج يوزع المبلغ على أقدم الفواتير المفتوحة. ويمكن اختيار فاتورة محددة يدويًا.</p>`,`<button class="btn" onclick="closeModal()">إلغاء</button><button class="btn primary" onclick="saveSupplierPayment('${id}')">حفظ الدفعة</button>`);}
-function saveSupplierPayment(id){const amount=Number($('payAmount').value),date=$('payDate').value,choice=$('payInvoice')?.value||'auto';if(!(amount>0)||!date)return toast('أدخل مبلغًا وتاريخًا صحيحين');const due=supplierDue(id);if(amount>due+0.0001)return toast('المبلغ أكبر من المستحق؛ الرصيد الدائن غير مفعّل لهذه العملية');let targets=db.purchases.filter(p=>p.supplierId===id&&invoiceDuePurchase(p)>0).sort((a,b)=>String(a.date).localeCompare(String(b.date)));if(choice!=='auto')targets=targets.filter(p=>p.id===choice);if(!targets.length)return toast('لا توجد فاتورة مفتوحة للتسديد');if(choice!=='auto'&&amount>targets.reduce((a,p)=>a+invoiceDuePurchase(p),0)+0.0001)return toast('المبلغ أكبر من المتبقي في الفاتورة المختارة؛ اختر التوزيع التلقائي');let remaining=amount,alloc=[];for(const p of targets){if(remaining<=0)break;const take=Math.min(invoiceDuePurchase(p),remaining);if(take>0){p.paid=Number(p.paid||0)+take;remaining-=take;alloc.push({invoiceId:p.id,amount:take});}}if(remaining>0.001)return toast('المبلغ أكبر من رصيد الفاتورة المختارة؛ اختر التوزيع التلقائي أو فاتورة أخرى');const x={id:nextId('SPAY',db.supplierPayments),supplierId:id,amount,date:new Date(date+'T12:00:00').toISOString(),note:$('payNote').value,allocations:alloc};db.supplierPayments.push(x);addCash('out',amount,'دفعة للمورد: '+(db.suppliers.find(s=>s.id===id)?.name||''),x.id,x.date);audit('supplier_payment_allocated',{supplierId:id,amount,allocations:alloc});persist();closeModal();renderAll();renderSupplierLedger();renderCashbox();toast('تم تسجيل الدفعة وتوزيعها على '+alloc.length+' فاتورة');}
-function customerPayment(name){const bal=customerDueByName(name),invoices=db.sales.filter(x=>normSearch(x.customer)===normSearch(name)&&invoiceDueSale(x)>0).sort((a,b)=>String(a.date).localeCompare(String(b.date)));modal('تحصيل من العميل — '+name,`<div class="formgrid">${field('المبلغ','cpAmount','0','number')}${field('التاريخ','cpDate','','date',new Date().toISOString().slice(0,10))}<div class="field full"><label>تخصيص التحصيل</label><select id="cpInvoice"><option value="auto">تلقائي — أقدم فاتورة أولًا</option>${invoices.map(x=>`<option value="${x.id}">${x.id} — متبقي ${money(invoiceDueSale(x))}</option>`).join('')}</select></div>${field('ملاحظات','cpNote','اختياري')}</div><p>المتبقي على العميل: <b>${money(bal.due)}</b></p><p class="muted">الزيادة عن المديونية تُسجل رصيدًا مقدمًا للعميل ولا تضيع.</p>`,`<button class="btn" onclick="closeModal()">إلغاء</button><button class="btn primary" onclick="saveCustomerPayment('${String(name).replace(/'/g,"\\'")}')">حفظ التحصيل</button>`);}
-function saveCustomerPayment(name){const amount=Number($('cpAmount').value),date=$('cpDate').value,choice=$('cpInvoice')?.value||'auto';if(!(amount>0)||!date)return toast('اكتب مبلغًا وتاريخًا صحيحين');let remaining=amount,alloc=[];let targets=db.sales.filter(a=>normSearch(a.customer)===normSearch(name)&&invoiceDueSale(a)>0).sort((a,b)=>String(a.date).localeCompare(String(b.date)));if(choice!=='auto')targets=targets.filter(a=>a.id===choice);for(const sale of targets){if(remaining<=0)break;const take=Math.min(invoiceDueSale(sale),remaining);if(take>0){sale.paid=Number(sale.paid||0)+take;remaining-=take;alloc.push({invoiceId:sale.id,amount:take});}}db.customerPayments ||= [];const x={id:nextId('CPAY',db.customerPayments),customer:name,amount,date:new Date(date+'T12:00:00').toISOString(),note:$('cpNote').value,allocations:alloc};db.customerPayments.push(x);if(remaining>0.001){db.customerCredits ||= [];db.customerCredits.push({id:nextId('CC',db.customerCredits),customer:name,amount:remaining,date:x.date,sourcePaymentId:x.id});}addCash('in',amount,'تحصيل من عميل: '+name,x.id,x.date);audit('customer_payment_allocated',{customer:name,amount,allocations:alloc,credit:remaining});persist();closeModal();renderAll();renderCashbox();toast(remaining>0?'تم التحصيل وتسجيل '+money(remaining)+' رصيدًا مقدمًا':'تم تسجيل التحصيل وتوزيعه على '+alloc.length+' فاتورة');}
-function renderPurchases(){
-  if(!$('purchaseRows'))return;
-  const q=normSearch($('purchasesSearch')?.value||'');
-  const a=(db.purchases||[]).filter(p=>normSearch(p.id+' '+(db.suppliers?.find(s=>s.id===p.supplierId)?.name||'')).includes(q)&&(typeof dateIn==='function'?dateIn(p.date,'purchasesFrom','purchasesTo'):true));
-  const hr=$('purchaseRows')?.closest('table')?.tHead?.rows?.[0];
-  if(hr){while(hr.cells.length>9)hr.deleteCell(-1);}
-  $('purchaseRows').innerHTML=a.slice().sort((x,y)=>String(y.date).localeCompare(String(x.date))).map(p=>{
-    const due=invoiceDuePurchase(p);
-    const itCount=(p.items||[]).length;
-    const totalUnits=(p.items||[]).reduce((s,x)=>s+(Number(x.qty)||0),0);
-    return `<tr>
-      <td><b>${escapeHtml(p.id)}</b></td>
-      <td>${escapeHtml(db.suppliers?.find(s=>s.id===p.supplierId)?.name||'—')}</td>
-      <td>${new Date(p.date).toLocaleDateString((db?.settings?.numberFormat==='latin')?'en-US':'ar-EG')}</td>
-      <td style="text-align:center"><span style="background:#f1f5f9;color:#0f172a;font-weight:700;padding:2px 8px;border-radius:6px;font-size:12px">${itCount} صنف (${totalUnits} ق)</span></td>
-      <td>
-        <b>${money(p.total)}</b>
-        ${p.discount > 0 ? `<div style="font-size:11px;color:#dc2626;font-weight:600">خصم: ${money(p.discount)}</div>` : ''}
-      </td>
-      <td>${money(p.paid)}</td>
-      <td><span style="font-weight:700;color:${due>0?'#dc2626':'#16a34a'}">${money(due)}</span></td>
-      <td><span class="tag ${due<=0?'green':'orange'}">${due<=0?'مدفوع':'آجل / جزئي'}</span>${(()=>{const totalQty=(p.items||[]).reduce((n,i)=>n+Number(i.qty||0),0),returnedQty=(db.purchaseReturns||[]).filter(r=>r.purchaseId===p.id).flatMap(r=>r.items||[]).reduce((n,i)=>n+Number(i.qty||0),0);return `<div style="margin-top:4px"><span class="txn-status ${returnedQty<=0?'open':returnedQty>=totalQty?'closed':'partial'}">${returnedQty<=0?'بدون مرتجع':returnedQty>=totalQty?'مرتجع بالكامل':'مرتجع جزئي'}</span></div>`})()}</td>
-      <td style="white-space:nowrap">
-        <button class="btn small" onclick="showPurchaseDetails('${escapeHtml(p.id)}')">عرض</button>
-        <button class="btn small" onclick="typeof editPurchase==='function'?editPurchase('${escapeHtml(p.id)}'):showPurchaseDetails('${escapeHtml(p.id)}')">تعديل</button>
-        <button class="btn small" onclick="printPurchase('${escapeHtml(p.id)}')">طباعة</button>
-        <button class="btn small primary" onclick="typeof openPurchaseReturn==='function'?openPurchaseReturn('${escapeHtml(p.id)}'):null">مرتجع</button>
-        <button class="btn small red" onclick="deletePurchaseRecord('${escapeHtml(p.id)}')">حذف</button>
-      </td>
-    </tr>`;
-  }).join('')||'<tr><td colspan="9" class="empty">لا توجد مشتريات</td></tr>';
-}
-function showPurchaseDetails(id){const p=db.purchases.find(x=>x.id===id);if(!p)return;const supplier=db.suppliers.find(x=>x.id===p.supplierId);const rows=(p.items||[]).map(x=>`<tr><td>${escapeHtml(x.name)}</td><td>${x.qty}</td><td>${money(x.cost)}</td><td>${money(x.qty*x.cost)}</td></tr>`).join('');const subtotal=Number(p.subtotal||(p.items||[]).reduce((s,x)=>s+(Number(x.qty)||0)*(Number(x.cost)||0),0));const discount=Number(p.discount||0);modal('تفاصيل فاتورة الشراء '+id,`<p>المورد: <b>${escapeHtml(supplier?.name||'—')}</b> — التاريخ: ${new Date(p.date).toLocaleDateString((db?.settings?.numberFormat==='latin')?'en-US':'ar-EG')}</p><div class="tablewrap"><table><thead><tr><th>الصنف</th><th>الكمية</th><th>سعر الشراء</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table></div><div class="totals"><p>المجموع قبل الخصم: <b>${money(subtotal)}</b></p>${discount>0?`<p style="color:#dc2626">قيمة الخصم: <b>-${money(discount)}</b></p>`:''}<p>صافي الفاتورة (الإجمالي): <b>${money(p.total)}</b></p><p>المدفوع: <b>${money(p.paid)}</b></p><p>المرتجع: <b>${money(p.returned||0)}</b></p><p>المتبقي: <b>${money(invoiceDuePurchase(p))}</b></p></div>`,`<button class="btn" onclick="closeModal()">إغلاق</button>${invoiceDuePurchase(p)>0?`<button class="btn primary" onclick="closeModal();supplierPayment('${p.supplierId}')">تسجيل دفعة</button>`:''}`);}
-function renderSupplierLedger(){if(!$('supplierLedgerRows'))return;const q=normSearch($('supplierLedgerSearch')?.value||''),f=$('supplierLedgerFrom')?.value||'',t=$('supplierLedgerTo')?.value||'';const list=db.suppliers.filter(s=>normSearch(s.name+' '+s.phone).includes(q));$('supplierLedgerRows').innerHTML=list.map(s=>{const b=supplierBalance(s.id);return `<tr><td>${escapeHtml(s.name)}</td><td>${money(b.gross)}</td><td>${money(b.returns)}</td><td>${money(b.paid)}</td><td><b>${money(b.due)}</b>${b.credit?`<small class="muted"> — رصيد مقدم ${money(b.credit)}</small>`:''}</td><td><button class="btn small primary" onclick="showSupplierStatement('${s.id}')">عرض الكشف</button> <button class="btn small" onclick="supplierPayment('${s.id}')">دفع</button></td></tr>`}).join('')||'<tr><td colspan="6" class="empty">لا يوجد موردون مطابقون</td></tr>';}
-function showSupplierStatement(sid){const s=db.suppliers.find(x=>x.id===sid);if(!s)return;const f=$('supplierLedgerFrom')?.value||'',t=$('supplierLedgerTo')?.value||'',events=[];db.purchases.filter(x=>x.supplierId===sid).forEach(x=>events.push({date:x.date,label:'فاتورة شراء '+x.id,debit:Number(x.total||0),credit:0,ref:x.id}));(db.purchaseReturns||[]).filter(x=>x.supplierId===sid).forEach(x=>events.push({date:x.date,label:'مرتجع شراء',debit:0,credit:Number(x.total||0),ref:x.id}));const recordedLater=db.supplierPayments.filter(x=>x.supplierId===sid&&!x.initial).reduce((a,x)=>a+Number(x.amount||0),0);const explicitInitial=db.purchases.filter(x=>x.supplierId===sid).reduce((a,x)=>a+Number(x.initialPaid||0),0);const legacyInitial=Math.max(0,db.purchases.filter(x=>x.supplierId===sid).reduce((a,x)=>a+Number(x.paid||0),0)-recordedLater-explicitInitial);if(legacyInitial>0)events.push({date:new Date().toISOString(),label:'مدفوعات سابقة غير مفصلة',debit:0,credit:legacyInitial,ref:'LEGACY'});db.purchases.filter(x=>x.supplierId===sid).forEach(x=>{const hasInitial=Number(x.initialPaid||0);if(hasInitial>0)events.push({date:x.date,label:'مدفوع عند تسجيل الفاتورة',debit:0,credit:hasInitial,ref:x.id});});db.supplierPayments.filter(x=>x.supplierId===sid&&!x.initial).forEach(x=>events.push({date:x.date,label:'دفعة للمورد',debit:0,credit:Number(x.amount||0),ref:x.id}));supplierOpeningEvents(events,sid,s);events.sort((a,b)=>String(a.date).localeCompare(String(b.date)));let balance=0;const rows=events.filter(x=>(!f||String(x.date).slice(0,10)>=f)&&(!t||String(x.date).slice(0,10)<=t));$('supplierStatementTitle').textContent='كشف حساب: '+s.name;$('supplierStatementRows').innerHTML=rows.map(x=>{balance+=x.debit-x.credit;return `<tr><td>${String(x.date||'').slice(0,10)}</td><td>${x.label}</td><td>${money(x.debit)}</td><td>${money(x.credit)}</td><td>${money(balance)}</td><td>${x.ref}</td></tr>`}).join('')||'<tr><td colspan="6" class="empty">لا توجد حركات في الفترة</td></tr>';$('supplierStatement').style.display='block';}
 function renderCustomerLedger(){const q=normSearch($('customerLedgerSearch')?.value||'');const names=[...new Set([...db.customers.map(x=>x.name),...db.sales.map(x=>x.customer).filter(Boolean)])];const a=names.filter(n=>normSearch(n).includes(q)).map(name=>({name,...customerDueByName(name)}));$('customerLedgerRows').innerHTML=a.map(x=>`<tr><td>${escapeHtml(x.name)}</td><td>${money(x.total)}</td><td>${money(x.paid)}</td><td><b>${money(x.due)}</b>${x.credit?`<small class="muted"> — مقدم ${money(x.credit)}</small>`:''}</td><td><button class="btn small primary" onclick="customerPayment('${String(x.name).replace(/'/g,"\\'")}')">تسجيل تحصيل</button> <button class="btn small" onclick="showCustomerStatement('${String(x.name).replace(/'/g,"\\'")}')">كشف</button> <button class="btn small red" onclick="deleteCustomerByName('${String(x.name).replace(/'/g,"\\'")}')">حذف</button></td></tr>`).join('')||'<tr><td colspan="5" class="empty">لا توجد حسابات عملاء</td></tr>';}
 function showCustomerStatement(name){
   const key=normSearch(name),events=[];
