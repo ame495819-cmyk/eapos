@@ -280,7 +280,7 @@ assert.equal(db.loadState().cardTransactions.filter(x=>x.id==='CARD-FLOW').reduc
 
 // Customer statement must include dated payment allocations and unapplied customer credit.
 const statementMatch = [...html.matchAll(/function showCustomerStatement\(name\)\{[\s\S]*?\n\}/g)].at(-1)?.[0] || '';
-assert(statementMatch.includes("allocations.forEach") && statementMatch.includes("رصيد مقدم من تحصيل") && statementMatch.includes('debit:active'), 'customer statement must show advance receipts and debit their applied portion');
+assert(statementMatch.includes("allocations.filter") && statementMatch.includes("رصيد مقدم من تحصيل") && statementMatch.includes('debit:active'), 'customer statement must show invoice allocations and debit the applied portion of customer advances');
 const normalizer = html.match(/function normalizeDatabase\(value=\{\}\)\{[^\n]*\}/)?.[0] || '';
 assert(normalizer, 'database normalizer exists');
 const normalizedOpeningCash = vm.runInNewContext(`${normalizer}; normalizeDatabase({ settings: { openingCash: 0 }, shifts: [{ openingCash: 900 }] }).settings.openingCash`, { ARRAY_KEYS: [], DEFAULT_SETTINGS: { openingCash: 0 } });
