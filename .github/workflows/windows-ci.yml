@@ -63,3 +63,10 @@ jobs:
         run: npm run bench:sales -- 6000
       - name: Verify Windows DPAPI license storage
         run: node tests/license_dpapi_test.cjs
+      - name: Prepare ephemeral DPAPI signing key for protected build test
+        run: node tests/prepare_ci_signing_key.cjs
+      - name: Build protected Windows installer
+        run: npm run dist:protected
+      - name: Test installer upgrade and uninstall data preservation
+        shell: pwsh
+        run: ./tests/windows_installer_acceptance.ps1
