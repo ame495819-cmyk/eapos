@@ -34,8 +34,8 @@ $nativeSqlite = Get-ChildItem -Path $unpacked -Recurse -Filter 'better_sqlite3.n
 if (-not $nativeSqlite) {
   $asar = Join-Path $resources 'app.asar'
   if (Test-Path $asar) {
-    $asarEntries = & node -e "const a=require('@electron/asar'); console.log(a.listPackage(process.argv[1]).filter(x => /better_sqlite3\\.node$/i.test(x)).join('\\n'))" $asar
-    Write-Host "SQLite native entries inside app.asar: $asarEntries"
+    $asarEntries = & node -e "const a=require('@electron/asar'); console.log(a.listPackage(process.argv[1]).filter(x => /better-sqlite3/i.test(x)).join('\\n'))" $asar
+    Write-Host "better-sqlite3 package entries inside app.asar: $asarEntries"
   }
   $otherNative = Get-ChildItem -Path $resources -Recurse -Filter 'better_sqlite3.node' -File -ErrorAction SilentlyContinue
   if ($otherNative) { Write-Host "SQLite native files elsewhere: $($otherNative.FullName -join '; ')" }

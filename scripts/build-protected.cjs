@@ -105,8 +105,9 @@ async function main() {
   fs.writeFileSync(path.join(stage, integrity.MANIFEST), JSON.stringify(integrity.signManifest(integrity.buildManifest(stage), privateKeyPem)));
   console.log('5/5 بناء المثبّت (تثبيت الاعتماديات قد ياخد عدة دقايق)…');
   run('npm', ['ci'], stage);
-  // better-sqlite3 13 ships N-API prebuilds, so it does not need
-  // an Electron-ABI rebuild before packaging.
+  const sqliteNative = path.join(stage, 'node_modules', 'better-sqlite3', 'build', 'Release', 'better_sqlite3.node');
+  if (!fs.existsSync(sqliteNative)) throw new Error('better-sqlite3 N-API binary is missing after staged npm ci: ' + sqliteNative);
+  console.log('SQLite N-API binary ready for packaging: ' + sqliteNative);
   run('npx', ['electron-builder', '--win', 'nsis', `-c.directories.output=${path.join(ROOT, 'dist')}`], stage);
   if (!keepStage) fs.rmSync(stage, { recursive: true, force: true });
   console.log('\nتم. المثبّت المحمي داخل مجلد dist. جرّبه على جهاز نظيف قبل تسليمه.');
