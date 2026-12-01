@@ -58,6 +58,7 @@ ipcMain.handle('license:issue', async (_event, input) => {
     return { ok: true, token: issued.token, file, customer: issued.payload.customer, type, days: type === 'trial' ? days : null };
   } catch (error) { return { error: error.message }; }
 });
+ipcMain.handle('license:copy', (_event, value) => { clipboard.writeText(String(value || '')); return true; });
 ipcMain.handle('license:open-folder', async () => {
   fs.mkdirSync(outputDir, { recursive: true });
   return shell.openPath(outputDir);
