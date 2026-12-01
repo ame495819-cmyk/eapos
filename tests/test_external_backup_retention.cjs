@@ -48,7 +48,18 @@ const backups = require('../src/external-backups.cjs');
       const verified = await backups.readBackup({ directory, name: item.name });
       assert.equal(verified.format, 'EaPOS-External-Backup');
     }
-    console.log('PASS external backup retention keeps last 2 checksum-verified copies, skipping corrupt files');
+    // Reset/restore backups marked keep are still subject to the same two-file cap.
+    for (let i = 0; i < 3; i++) {
+      state.settings.sequence = 10 + i;
+      await backups.createBackup({ directory, state, appVersion: '1.4.36', reason: 'before-reset', force: true, keepAll: true });
+    }
+    const afterProtected = await backups.listBackups(directory);
+    assert.equal(afterProtected.length, 2, 'even protected reset copies obey the last-two retention policy');
+    for (const item of afterProtected) {
+      const verified = await backups.readBackup({ directory, name: item.name });
+      assert.equal(verified.format, 'EaPOS-External-Backup');
+    }
+    console.log('PASS external backup retention keeps last 2 checksum-verified copies for all reasons, including reset backups');
   } finally {
     await fs.rm(directory, { recursive: true, force: true });
   }
