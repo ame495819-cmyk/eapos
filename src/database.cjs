@@ -1220,11 +1220,13 @@ function openDatabase(filename, backupLimit = 2) {
     let invoices=readParty('purchases',payment.supplierId).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
     if(payment.invoiceId)invoices=invoices.filter(x=>String(x.id)===String(payment.invoiceId));
     const balances=invoices.map(invoice=>({invoice,raw:Number(invoice.total||0)-Number(invoice.returned||0)-Number(invoice.paid||0)}));
-    let creditPool=balances.reduce((sum,x)=>sum+Math.max(0,-x.raw),0);const creditAvailable=creditPool;let remaining=amount;const allocations=[],updatedPurchases=[];let updatedSupplier=null;
+    let creditPool=balances.reduce((sum,x)=>sum+Math.max(0,-x.raw),0);const creditPoolInitial=creditPool;
+    const creditAvailable=readParty('supplierCredits',payment.supplierId).reduce((sum,c)=>sum+Math.max(0,Number(c.amount||0)-Number(c.applied||0)),0);
+    let remaining=amount;const allocations=[],updatedPurchases=[];let updatedSupplier=null;
     if(!payment.invoiceId){const sup=readOne('suppliers',payment.supplierId),open=openingRemaining(sup),take=Math.min(open,remaining);if(take>0.0001){sup.openingPaid=Number((Number(sup.openingPaid||0)+take).toFixed(2));writeOnePayload('suppliers',sup);updatedSupplier=sup;allocations.push({invoiceId:'OPENING',amount:take});remaining-=take;}}
     for(const row of balances){if(remaining<=0)break;let due=Math.max(0,row.raw);const creditUse=Math.min(due,creditPool);due-=creditUse;creditPool-=creditUse;const take=Math.min(due,remaining);if(take>0){row.invoice.paid=Number(row.invoice.paid||0)+take;writeOnePayload('purchases',row.invoice);updatedPurchases.push(row.invoice);allocations.push({invoiceId:row.invoice.id,amount:take});remaining-=take;}}
     if(remaining>0.009)throw new Error('قيمة الدفعة أكبر من إجمالي المديونية المستحقة للمورد بعد خصم أرصدة المرتجعات');
-    payment.allocations=allocations;payment.creditApplied=Number((creditAvailable-creditPool).toFixed(2));payment.date=payment.date||nowIso();
+    payment.allocations=allocations;payment.creditApplied=Number(Math.min(creditAvailable,Math.max(0,creditPoolInitial-creditPool)).toFixed(2));payment.date=payment.date||nowIso();
     let creditToMark=payment.creditApplied;const updatedCredits=[];
     for(const credit of readParty('supplierCredits',payment.supplierId)){if(creditToMark<=0)break;const available=Math.max(0,Number(credit.amount||0)-Number(credit.applied||0)),take=Math.min(available,creditToMark);if(take>0){credit.applied=Number((Number(credit.applied||0)+take).toFixed(2));writeOnePayload('supplierCredits',credit);updatedCredits.push(credit);creditToMark-=take;}}
     insertOperationalRecord('supplierPayments',payment);
