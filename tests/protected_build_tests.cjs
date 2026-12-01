@@ -12,7 +12,7 @@ const trustedPublicPath = path.join(keyTestDir, 'trusted-public.pem');
 fs.writeFileSync(trustedPublicPath, trustedPublic, 'utf8');
 const trustedPrivate = keyPair.privateKey.export({ type: 'pkcs8', format: 'pem' });
 const otherPair = crypto.generateKeyPairSync('ed25519');
-assert.equal(B.validateSigningKey(trustedPrivate, [trustedPublicPath]), trustedPublic);
+assert.equal(B.validateSigningKey(trustedPrivate, [trustedPublicPath]), trustedPublic, 'real license issue/verify round-trip must use the trusted key');
 assert.throws(() => B.validateSigningKey(otherPair.privateKey.export({ type: 'pkcs8', format: 'pem' }), [trustedPublicPath]), /does not match/);
 fs.rmSync(keyTestDir, { recursive: true, force: true });
 console.log('PASS protected build refuses an untrusted integrity-signing key');
