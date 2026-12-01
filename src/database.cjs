@@ -293,8 +293,13 @@ function openDatabase(filename, backupLimit = 2) {
       if (!record || typeof record !== 'object') return;
       const id = String(getId(record, index, key));
       seen.add(id);
-      if (!existing.has(id)) { insertOperationalRecord(key, record); added++; }
-      else if (canonical(existing.get(id)) !== canonical(record)) changed++;
+      if (!existing.has(id)) {
+        if (key === 'purchases' || key === 'supplierPayments') {
+          const supplier = readOne('suppliers', record.supplierId);
+          if (!supplier || supplier.archived) throw new Error('المورد المحدد غير موجود أو مؤرشف');
+        }
+        insertOperationalRecord(key, record); added++;
+      } else if (canonical(existing.get(id)) !== canonical(record)) changed++;
     });
     for (const id of existing.keys()) if (!seen.has(id)) deleted++;
     return { changed, deleted, added };
