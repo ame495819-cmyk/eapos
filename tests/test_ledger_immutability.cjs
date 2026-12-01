@@ -47,6 +47,20 @@ tamperedCounts.cashCounts = [];
 db.saveState(tamperedCounts);
 assert.equal(db.loadState().cashCounts.find(x => x.id === 'COUNT-1').actual, expectedCash - 15, 'cash count cannot be edited or deleted through routine save');
 
+// A stale full-state save must not rewrite item balances/costs or erase the
+// item master list. Explicit restore/import remains the separate replacement path.
+const staleState = db.loadState();
+staleState.items[0].qty = 500;
+staleState.items[0].cost = 500;
+staleState.items[0].avgCost = 450;
+db.saveState(staleState);
+assert.equal(db.loadState().items.find(x => x.id === 'I1').qty, 7, 'full-state save cannot rewrite stock quantity');
+assert.equal(db.loadState().items.find(x => x.id === 'I1').cost, 10, 'full-state save cannot rewrite purchase cost');
+const missingItemsState = db.loadState();
+missingItemsState.items = [];
+db.saveState(missingItemsState);
+assert.ok(db.loadState().items.some(x => x.id === 'I1'), 'partial/stale full-state save cannot delete an existing item');
+
 // Generic item edits cannot alter live stock or purchase cost. Only the
 // dedicated purchase/stock-adjustment/stocktake operations may do that.
 db.upsertRecord('items', { ...db.loadState().items.find(x => x.id === 'I1'), name: 'صنف معدل', qty: 999, cost: 999, avgCost: 777, price: 55 });
