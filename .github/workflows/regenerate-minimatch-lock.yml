@@ -1,9 +1,10 @@
 name: Regenerate minimatch security lockfile
 
 on:
-  push:
+  pull_request:
     branches:
-      - security/minimatch-lockfile-1.4.38
+      - main
+    types: [opened]
 
 permissions:
   contents: write
@@ -12,9 +13,10 @@ jobs:
   regenerate-lockfile:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout PR source branch
         uses: actions/checkout@v5
         with:
+          ref: ${{ github.head_ref }}
           persist-credentials: true
       - name: Set up Node.js
         uses: actions/setup-node@v5
@@ -34,4 +36,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package-lock.json
           git commit -m "Regenerate lockfile for minimatch override"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_HEAD_REF}"
