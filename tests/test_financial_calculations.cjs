@@ -280,6 +280,8 @@ assert.equal(db.loadState().cardTransactions.filter(x=>x.id==='CARD-FLOW').reduc
 
 // Customer statement must include dated payment allocations and unapplied customer credit.
 const statementMatch = [...html.matchAll(/function showCustomerStatement\(name\)\{[\s\S]*?\n\}/g)].at(-1)?.[0] || '';
+const openingEventsMatch = html.match(/function customerOpeningEvents\(events,name\)\{[\s\S]*?\n\}/)?.[0] || '';
+assert(openingEventsMatch, 'customer opening-balance statement helper exists');
 assert(statementMatch.includes("allocations.filter") && statementMatch.includes("رصيد مقدم من تحصيل") && statementMatch.includes('debit:active'), 'customer statement must show invoice allocations and debit the applied portion of customer advances');
 const normalizer = html.match(/function normalizeDatabase\(value=\{\}\)\{[^\n]*\}/)?.[0] || '';
 assert(normalizer, 'database normalizer exists');
@@ -294,7 +296,7 @@ const statementFixture = {
   customerCredits: [{ id: 'ST-CREDIT', customer: 'عميل كشف', date: '2026-11-03', amount: 20 }]
 };
 const statementContext = { db: statementFixture, normSearch: x => String(x||'').toLowerCase(), money: x => String(Number(x||0).toFixed(2)), escapeHtml: x => String(x), modal: (_title, body) => { renderedStatement = body; }, customerDueByName: () => ({ due: 10 }) };
-vm.runInNewContext(`${statementMatch}; showCustomerStatement('عميل كشف')`, statementContext);
+vm.runInNewContext(`${openingEventsMatch}; ${statementMatch}; showCustomerStatement('عميل كشف')`, statementContext);
 assert(renderedStatement.includes('رصيد الكشف: <b>10.00</b>'), 'customer statement must reconcile invoice, allocated payment, return, and advance credit without double counting');
 let advanceStatement = '';
 const advanceStatementFixture = {
@@ -307,7 +309,7 @@ const advanceStatementFixture = {
   customerCredits: [{ id: 'AS-CREDIT', customer: 'عميل مقدم كشف', date: '2026-11-02', amount: 10, applied: 5, applications: [{ saleId: 'AS-NEW', amount: 10, restored: 5, date: '2026-11-05' }] }]
 };
 const advanceStatementContext = { db: advanceStatementFixture, normSearch: x => String(x||'').toLowerCase(), money: x => String(Number(x||0).toFixed(2)), escapeHtml: x => String(x), modal: (_title, body) => { advanceStatement = body; }, customerDueByName: () => ({ due: 0 }) };
-vm.runInNewContext(`${statementMatch}; showCustomerStatement('عميل مقدم كشف')`, advanceStatementContext);
+vm.runInNewContext(`${openingEventsMatch}; ${statementMatch}; showCustomerStatement('عميل مقدم كشف')`, advanceStatementContext);
 assert(advanceStatement.includes('رصيد الكشف: <b>-5.00</b>'), 'customer statement preserves the remaining advance after a partial return without inventing a cash refund');
 let openingStatement = '';
 const openingStatementFixture = {
