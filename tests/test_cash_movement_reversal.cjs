@@ -37,7 +37,7 @@ try {
   assert.equal(after, before, 'reversal offsets the original cash movement without deleting it');
   const department = compute(state, {}).rows.find(x => x.id === 'E');
   assert.equal(department.cashNet, 0, 'department cash view is also neutral after reversal');
-  assert(state.auditLog.some(x => x.action === 'cash_movement_reversed' && x.data?.originalId === original.id));
+  assert(state.auditLog.some(x => x.action === 'cash_movement_reversed' && x.details?.originalId === original.id));
 
   assert.throws(() => db.reverseCashMovement({ id: original.id, reversalId: 'CM-MANUAL-1-REV-2', date }), /تم عكس حركة الخزنة من قبل/);
   assert.throws(() => db.reverseCashMovement({ id: reversal.id, reversalId: 'CM-MANUAL-1-REV-REV', date }), /لا يمكن عكس حركة عكس/);
