@@ -40,5 +40,6 @@ assert(db.includes('const reverseCashMovement')&&db.includes('reversesId'),'manu
 assert(main.includes("'eapos:cash-movement-reverse'")&&preload.includes("reverseCashMovement: queuedInvoke('eapos:cash-movement-reverse')"),'cash movement reversal is exposed through authorized IPC');
 const cashRenderer=pro.match(/renderCashbox = function\(\) \{[\s\S]*?\n  \};/)?.[0]||'';
 assert(cashRenderer.includes('reverseCashMovement')&&!cashRenderer.includes('openEditCashMovement(')&&!cashRenderer.includes('deleteCashMovement('),'cashbox does not offer destructive edit/delete controls for immutable ledger entries');
+assert(!html.includes('onclick="openEditCashMovement(')&&!html.includes('onclick="deleteCashMovement('),'base cashbox also avoids unsupported destructive edit/delete controls');
 assert(recovery.includes('recoverAdminPassword')&&recovery.includes('إعادة تعيين كلمة المرور'),'standalone recovery window');
 console.log('PASS static UI/security/feature contract checks');
