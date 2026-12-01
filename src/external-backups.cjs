@@ -160,25 +160,21 @@ async function createBackup({ directory, state, appVersion = 'unknown', reason =
   // Read the just-written file back and verify its checksum before pruning old copies.
   const verified = await readBackup({ directory, name });
   if (verified.checksum !== checksum) throw new Error('فشل التحقق من النسخة الجديدة؛ لم يتم حذف أي نسخة قديمة');
-  if (!keepAll) {
-    const all = await listBackups(directory);
-    // Count only backups whose payload and checksum still verify. A damaged
-    // older file must not displace a healthy recovery point during rotation.
-    const rotating = all.filter(x => !x.name.endsWith(`-keep${EXTENSION}`))
-      .sort((a, b) => String(b.modifiedAt).localeCompare(String(a.modifiedAt)) || b.name.localeCompare(a.name));
-    const verified = [];
-    for (const candidate of rotating) {
-      try {
-        await readBackup({ directory, name: candidate.name });
-        verified.push(candidate);
-      } catch {
-        // It is safe to prune a corrupt rotating copy only after the new copy
-        // has been written and verified successfully above.
-      }
+  // All reasons, including reset/restore recovery points, share the same
+  // two-file limit. A "keep" marker never exempts a file from rotation.
+  const all = await listBackups(directory);
+  const rotating = all.sort((a, b) => String(b.modifiedAt).localeCompare(String(a.modifiedAt)) || b.name.localeCompare(a.name));
+  const verifiedCopies = [];
+  for (const candidate of rotating) {
+    try {
+      await readBackup({ directory, name: candidate.name });
+      verifiedCopies.push(candidate);
+    } catch {
+      // Prune damaged older files only after the replacement was verified above.
     }
-    const keep = new Set(verified.slice(0, 2).map(x => x.name));
-    for (const stale of rotating) if (!keep.has(stale.name)) await fs.unlink(path.join(directory, stale.name)).catch(() => {});
   }
+  const keep = new Set(verifiedCopies.slice(0, 2).map(x => x.name));
+  for (const stale of rotating) if (!keep.has(stale.name)) await fs.unlink(path.join(directory, stale.name)).catch(() => {});
   return { created: true, name, size: stat.size, checksum, directory };
 }
 
