@@ -1,0 +1,1 @@
+'use strict';const{contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('cleanReset',{scan:()=>ipcRenderer.invoke('scan'),clean:x=>ipcRenderer.invoke('clean',x)});

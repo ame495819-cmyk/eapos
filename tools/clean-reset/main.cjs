@@ -1,0 +1,6 @@
+'use strict';
+const {app,BrowserWindow,ipcMain,dialog}=require('electron'),path=require('node:path'),cleaner=require('./cleanup.cjs');let win,fingerprint='';
+function window(){win=new BrowserWindow({width:1000,height:780,minWidth:800,minHeight:620,title:'EaPOS Clean Reset',autoHideMenuBar:true,backgroundColor:'#0b1220',webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});win.loadFile(path.join(__dirname,'index.html'));}
+ipcMain.handle('scan',async()=>{try{const x=await cleaner.scan();fingerprint=x.fingerprint;return {ok:true,...x};}catch(e){return {ok:false,error:e.message};}});
+ipcMain.handle('clean',async(_e,confirmation)=>{if(!fingerprint)return {ok:false,error:'افحص الجهاز أولاً'};const a=await dialog.showMessageBox(win,{type:'warning',buttons:['إلغاء','متابعة الحذف'],defaultId:0,cancelId:0,title:'تأكيد الحذف النهائي',message:'سيتم حذف العناصر الظاهرة في نتيجة الفحص فقط.',detail:'مفتاح إصدار التراخيص وملفات PEM وملفات EaPOS-Licenses محمية.'});if(a.response!==1)return {ok:false,canceled:true};try{const x=await cleaner.clean({fingerprint,confirmation});fingerprint='';return {ok:true,...x};}catch(e){return {ok:false,error:e.message};}});
+app.whenReady().then(window);app.on('window-all-closed',()=>{if(process.platform!=='darwin')app.quit();});
