@@ -1,5 +1,4 @@
 'use strict';
-process.env.EAPOS_USE_NODE_SQLITE = '1';
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
