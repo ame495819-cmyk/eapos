@@ -1285,30 +1285,6 @@ function openDatabase(filename, backupLimit = 2) {
     }
     ret.total = Number(effectiveReturnTotal.toFixed(2));
     if (!(ret.total > 0)) throw new Error('قيمة المرتجع غير صحيحة');
-    for (const line of ret.items) {
-      const qty=Number(line.qty);
-      if(!sourceLines.has(String(line.id))) throw new Error('الصنف غير موجود في فاتورة البيع الأصلية');
-      if(!Number.isFinite(qty) || qty <= 0) throw new Error('كميات المرتجع يجب أن تكون أرقاماً أكبر من صفر');
-      returnQuantities.set(String(line.id),(returnQuantities.get(String(line.id))||0)+qty);
-    }
-    ret.items = ret.items.map(line => { const source=sourceLines.get(String(line.id)); return {...line,name:source.name,price:Number(source.price),cost:Number(source.cost)||0,unit:source?.unit||'قطعة',unitFactor:Number(source?.unitFactor)||1}; });
-    const returnTotal=ret.items.reduce((sum,line)=>sum+Number(line.qty)*Number(line.price),0);
-    let discountRatio = 1;
-    if (Number(sale.subtotal) > 0 && Number(sale.discount) > 0) {
-      discountRatio = Number(sale.total) / Number(sale.subtotal);
-    }
-    const effectiveReturnTotal = Number((returnTotal * discountRatio).toFixed(2));
-    if (!Number.isFinite(effectiveReturnTotal) || Math.abs(effectiveReturnTotal - Number(ret.total)) > 0.05) {
-      if (Math.abs(returnTotal - Number(ret.total)) > 0.01) {
-        throw new Error('قيمة المرتجع غير مطابقة لسعر الصنف في الفاتورة الأصلية');
-      }
-    }
-    ret.total=Number(effectiveReturnTotal.toFixed(2));
-    for (const [itemId,qty] of returnQuantities) {
-      const sold=sale.items.find(x=>String(x.id)===itemId);
-      const already=state.salesReturns.filter(x=>x.saleId===sale.id).flatMap(x=>x.items||[]).filter(x=>String(x.id)===itemId).reduce((n,x)=>n+Number(x.qty||0),0);
-      if(!sold || already+qty>Number(sold.qty)) throw new Error(`كمية المرتجع تتجاوز المتاح للصنف: ${sold?.name || itemId}`);
-    }
     for (const [itemId, baseQty] of returnQuantities) {
       const item = state.items.find(x => String(x.id) === itemId);
       if (!item) throw new Error(`الصنف غير موجود بالمخزون: ${itemId}`);
