@@ -19,7 +19,17 @@ const backups = require('../src/external-backups.cjs');
       const verified = await backups.readBackup({ directory, name: item.name });
       assert.equal(verified.format, 'EaPOS-External-Backup');
     }
-    console.log('PASS external backup retention keeps last 2 verified copies');
+    // A corrupted newer file must not displace an older healthy recovery point.
+    await fs.writeFile(path.join(directory, list[0].name), '{"corrupt":true}', 'utf8');
+    state.settings.sequence = 5;
+    await backups.createBackup({ directory, state, appVersion: '1.4.36', reason: 'after-corruption', force: true });
+    const afterCorruption = await backups.listBackups(directory);
+    assert.equal(afterCorruption.length, 2, 'rotation keeps two checksum-valid recovery points');
+    for (const item of afterCorruption) {
+      const verified = await backups.readBackup({ directory, name: item.name });
+      assert.equal(verified.format, 'EaPOS-External-Backup');
+    }
+    console.log('PASS external backup retention keeps last 2 checksum-verified copies, skipping corrupt files');
   } finally {
     await fs.rm(directory, { recursive: true, force: true });
   }
