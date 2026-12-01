@@ -4275,7 +4275,8 @@ function supplierOpeningEvents(events,sid,s){
       return normSearch(String(x.id)+' '+name).includes(query)&&dateIn(x.date,isSale?'salesFrom':'purchasesFrom',isSale?'salesTo':'purchasesTo');
     }).slice().sort(byDateDesc);
   };
-  const jsArg=id=>JSON.stringify(String(id)).replace(/&/g,'&amp;').replace(/\"/g,'&quot;').replace(/</g,'&lt;');\n  const actionCell=(kind,id)=>'<button class="btn small" onclick="'+(kind==='sale'?'openSaleNavigator':'openPurchaseNavigator')+'('+jsArg(id)+')">عرض</button> <button class="btn small" onclick="'+(kind==='sale'?'printSaleById':'printPurchase')+'('+jsArg(id)+')">طباعة</button>';
+  const jsArg=id=>JSON.stringify(String(id)).replace(/&/g,'&amp;').replace(/\"/g,'&quot;').replace(/</g,'&lt;');
+  const actionCell=(kind,id)=>'<button class="btn small" onclick="'+(kind==='sale'?'openSaleNavigator':'openPurchaseNavigator')+'('+jsArg(id)+')">عرض</button> <button class="btn small" onclick="'+(kind==='sale'?'printSaleById':'printPurchase')+'('+jsArg(id)+')">طباعة</button>';
   function navFooter(kind,list,index,id){
     const prev=list[index+1],next=list[index-1];
     const fn=kind==='sale'?'openSaleNavigator':'openPurchaseNavigator';
