@@ -36,7 +36,13 @@ try {
   const backupDir = path.join(dir, 'auto-backups');
   const files = fs.readdirSync(backupDir).filter(name => /^eapos-\d{13}.*\.sqlite$/.test(name));
   assert.equal(files.length, 2, 'scheduled and reset backups share the same two-file retention limit');
-  const olderId = Math.min(...files.map(name => Number(name.match(/^eapos-(\d{13})/)[1])));
+  const corruptName = files.reduce((a, b) => Number(a.match(/^eapos-(\d{13})/)[1]) < Number(b.match(/^eapos-(\d{13})/)[1]) ? a : b);
+  fs.writeFileSync(path.join(backupDir, corruptName), 'corrupt local backup');
+  db.createBackup('after-corruption');
+  const afterCorruption = fs.readdirSync(backupDir).filter(name => /^eapos-\d{13}.*\.sqlite$/.test(name));
+  assert.equal(afterCorruption.length, 2, 'corrupt local copies are pruned after a verified replacement exists');
+  assert(!afterCorruption.includes(corruptName), 'a damaged local recovery point cannot displace a healthy backup');
+  const olderId = Math.min(...afterCorruption.map(name => Number(name.match(/^eapos-(\d{13})/)[1])));
   db.createBackup('before-restore', olderId);
   const afterProtectedRestore = fs.readdirSync(backupDir).filter(name => /^eapos-\d{13}.*\.sqlite$/.test(name));
   assert.equal(afterProtectedRestore.length, 2, 'protecting an older restore source must not create a third backup');
