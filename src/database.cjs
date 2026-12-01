@@ -521,6 +521,13 @@ function openDatabase(filename, backupLimit = 2) {
       if (!bk.prepare('SELECT 1 AS ok FROM app_state WHERE id=1').get()) throw new Error('فشل فحص النسخة الاحتياطية: لا توجد حالة محفوظة');
     } finally { try { bk.close(); } catch {} }
   };
+  const verifyBackupFileIntegrity = file => {
+    const bk = new Database(file);
+    try {
+      if (bk.pragma('quick_check', { simple: true }) !== 'ok') throw new Error('فشل فحص سلامة النسخة الاحتياطية');
+      if (!bk.prepare('SELECT 1 AS ok FROM app_state WHERE id=1').get()) throw new Error('فشل فحص النسخة الاحتياطية: لا توجد حالة محفوظة');
+    } finally { try { bk.close(); } catch {} }
+  };
   const removeDbFiles = file => { for (const suffix of ['', '-wal', '-shm', '-journal']) { try { fs.unlinkSync(file + suffix); } catch {} } };
   let lastBackupId = 0;
   const createBackup = (reason, protectId = null) => {
@@ -551,9 +558,14 @@ function openDatabase(filename, backupLimit = 2) {
     // (scheduled, reset, restore, exit). A restore source may be protected for
     // the duration of that operation even if it is older than the newest two.
     const rotating = listBackupFiles();
-    const keep = new Set();
-    if (protectId != null && rotating.some(x => x.id === protectId)) keep.add(protectId);
+    const verifiedCopies = [];
     for (const candidate of rotating) {
+      try { verifyBackupFileIntegrity(candidate.full); verifiedCopies.push(candidate); }
+      catch { /* Never retain a damaged recovery point over a healthy one. */ }
+    }
+    const keep = new Set();
+    if (protectId != null && verifiedCopies.some(x => x.id === protectId)) keep.add(protectId);
+    for (const candidate of verifiedCopies) {
       if (keep.size >= backupLimit) break;
       keep.add(candidate.id);
     }
