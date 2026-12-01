@@ -21,10 +21,10 @@ try {
     quotations: [], maintenance: [], technicians: [], auditLog: [], shifts: [], users: [], voidedSales: []
   });
 
+  const baseline = db.loadState().cashMovements.reduce((sum, m) => sum + (m.direction === 'in' ? 1 : -1) * Number(m.amount), 0);
   db.createCashMovement({ id: 'CM-MANUAL-1', direction: 'in', amount: 25, description: 'توريد نقدية يدوي', deptId: 'E', date });
   const original = db.loadState().cashMovements.find(x => x.id === 'CM-MANUAL-1');
   assert(original);
-  const before = db.loadState().cashMovements.reduce((sum, m) => sum + (m.direction === 'in' ? 1 : -1) * Number(m.amount), 0);
 
   db.reverseCashMovement({ id: original.id, reversalId: 'CM-MANUAL-1-REV', date });
   let state = db.loadState();
@@ -34,7 +34,7 @@ try {
   assert.equal(reversal.reversesId, original.id);
   assert.equal(reversal.deptId, 'E', 'reversal stays in the original department');
   const after = state.cashMovements.reduce((sum, m) => sum + (m.direction === 'in' ? 1 : -1) * Number(m.amount), 0);
-  assert.equal(after, before, 'reversal offsets the original cash movement without deleting it');
+  assert.equal(after, baseline, 'reversal offsets the original cash movement without deleting it');
   const department = compute(state, {}).rows.find(x => x.id === 'E');
   assert.equal(department.cashNet, 0, 'department cash view is also neutral after reversal');
   assert(state.auditLog.some(x => x.action === 'cash_movement_reversed' && x.details?.originalId === original.id));
