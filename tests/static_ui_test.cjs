@@ -32,5 +32,9 @@ assert(backups.includes('النسخ الاحتياطي الخارجي يجب أ�
 assert(main.includes('deleteAppDataOnUninstall')===false,'main does not install destructive uninstall hooks');
 assert(main.includes("createExternalBackup('before-exit', true)")&&main.includes('Final external backup failed'),'normal shutdown attempts a verified external backup before closing SQLite');
 assert(main.includes('localBackupDoneForQuit')&&main.includes('externalBackupDoneForQuit'),'shutdown does not duplicate backups already created by the window-close flow');
+assert(db.includes("if (key === 'suppliers' && !options.replace)")&&db.includes('لا يمكن حذف المورد من قاعدة البيانات')&&db.includes('لا يمكن حذف مورد له سجلات سابقة'),'supplier debt and historical records are protected from deletion');
+const supplierDelete=pro.match(/window.deleteSupplier = async function\(id\) \{[\s\S]*?\n  \};/)?.[0]||'';
+assert(supplierDelete.includes('supplier.archived = true')&&!supplierDelete.includes('db.supplierPayments = (db.supplierPayments || []).filter'),'supplier UI archives historical suppliers without deleting payments');
+assert(html.includes('db.suppliers.filter(s=>!s.archived)'),'archived suppliers cannot be selected for new purchase invoices');
 assert(recovery.includes('recoverAdminPassword')&&recovery.includes('إعادة تعيين كلمة المرور'),'standalone recovery window');
 console.log('PASS static UI/security/feature contract checks');
