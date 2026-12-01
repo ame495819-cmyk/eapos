@@ -16,6 +16,8 @@ let isTrialExpiredReadOnly = false;
 let isAuthenticated = false;
 let authenticatedUser = null;
 let isQuitting = false;
+let localBackupDoneForQuit = false;
+let externalBackupDoneForQuit = false;
 let integrityRestrictedMode = false;
 let integrityProblems = [];
 let backupConfigPath = '';
@@ -471,7 +473,14 @@ function createWindow() {
         detail: 'سيحفظ البرنامج نسخة داخلية آمنة، ثم يحاول إنشاء نسخة خارجية قبل الخروج.'
       });
       if (answer.response === 0) {
-        try { if (db && !isTrialExpiredReadOnly && db.hasState?.()) { db.createBackup('before-exit'); await createExternalBackup('before-exit', true); } }
+        try {
+          if (db && !isTrialExpiredReadOnly && db.hasState?.()) {
+            db.createBackup('before-exit');
+            localBackupDoneForQuit = true;
+            await createExternalBackup('before-exit', true);
+            externalBackupDoneForQuit = true;
+          }
+        }
         catch (backupError) {
           const warning = await dialog.showMessageBox(win, {
             type: 'warning', buttons: ['إغلاق بدون نسخة خارجية', 'العودة للبرنامج'],
@@ -575,10 +584,14 @@ app.on('before-quit', (event) => {
   if (scheduledBackupTimer) clearInterval(scheduledBackupTimer);
   (async () => {
     if (!isTrialExpiredReadOnly && db?.hasState?.()) {
-      try { db.createBackup('before-exit'); }
-      catch (error) { console.warn('Final local SQLite backup failed:', error.message); }
-      try { await createExternalBackup('before-exit', true); }
-      catch (error) { console.warn('Final external backup failed; existing backups were preserved:', error.message); }
+      if (!localBackupDoneForQuit) {
+        try { db.createBackup('before-exit'); localBackupDoneForQuit = true; }
+        catch (error) { console.warn('Final local SQLite backup failed:', error.message); }
+      }
+      if (!externalBackupDoneForQuit) {
+        try { await createExternalBackup('before-exit', true); externalBackupDoneForQuit = true; }
+        catch (error) { console.warn('Final external backup failed; existing backups were preserved:', error.message); }
+      }
     }
     try { db?.close(); } catch {}
     app.exit(0);
