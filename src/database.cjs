@@ -1241,28 +1241,50 @@ function openDatabase(filename, backupLimit = 2) {
     const sale = state.sales.find(x => x.id === ret?.saleId); if (!sale) throw new Error('الفاتورة الأصلية غير موجودة');
     if (!ret.id || state.salesReturns.some(x => x.id === ret.id)) throw new Error('رقم المرتجع غير صالح أو مستخدم');
     if (!Array.isArray(ret.items) || !ret.items.length || !(Number(ret.total) > 0)) throw new Error('بيانات المرتجع غير مكتملة');
-    // Match each return row to the exact sold unit/price line. An item may
-    // appear more than once in the invoice when sold in different units.
+    // Match each return row to the exact sold unit/price line. Older callers
+    // may omit unit, factor, or price when the item appears only once; infer
+    // omitted fields only when that still identifies one unambiguous source.
     const sourceKey = line => [String(line.id), String(line.unit || 'قطعة'),
       String(Number(line.unitFactor) > 0 ? Number(line.unitFactor) : 1),
       String(Number(line.price) || 0)].join('|');
     const sourceLines = new Map();
+    const sourceByItem = new Map();
     for (const line of sale.items || []) {
       const key = sourceKey(line), existing = sourceLines.get(key);
       if (existing) existing.qty += Number(line.qty) || 0;
-      else sourceLines.set(key, { ...line, qty: Number(line.qty) || 0 });
+      else sourceLines.set(key, { ...line, key, qty: Number(line.qty) || 0 });
+      const itemKey = String(line.id);
+      if (!sourceByItem.has(itemKey)) sourceByItem.set(itemKey, new Set());
+      sourceByItem.get(itemKey).add(key);
     }
+    const resolveSourceKey = line => {
+      let candidates = [...(sourceByItem.get(String(line.id)) || [])].map(key => sourceLines.get(key));
+      if (line.unit !== undefined && line.unit !== null && String(line.unit).trim()) {
+        const unit = String(line.unit).trim().toLowerCase();
+        candidates = candidates.filter(source => String(source.unit || 'قطعة').trim().toLowerCase() === unit);
+      }
+      if (line.unitFactor !== undefined && line.unitFactor !== null && line.unitFactor !== '') {
+        const factor = Number(line.unitFactor);
+        candidates = candidates.filter(source => Math.abs((Number(source.unitFactor) > 0 ? Number(source.unitFactor) : 1) - factor) <= 1e-9);
+      }
+      if (line.price !== undefined && line.price !== null && line.price !== '') {
+        const price = Number(line.price);
+        candidates = candidates.filter(source => Number.isFinite(price) && Math.abs((Number(source.price) || 0) - price) <= 1e-9);
+      }
+      if (candidates.length === 1) return candidates[0].key;
+      if (!candidates.length) throw new Error('الصنف أو وحدة القياس أو السعر غير موجود في الفاتورة الأصلية');
+      throw new Error('يوجد أكثر من سطر مطابق للصنف في الفاتورة الأصلية؛ حدد الوحدة ومعامل التحويل والسعر');
+    };
     const returnedBySource = new Map();
     for (const previous of state.salesReturns.filter(r => String(r.saleId) === String(sale.id))) {
       for (const line of previous.items || []) {
-        const key = sourceKey(line);
+        const key = resolveSourceKey(line);
         returnedBySource.set(key, (returnedBySource.get(key) || 0) + Number(line.qty || 0));
       }
     }
     const returnQuantities = new Map();
     for (const line of ret.items) {
-      const key = sourceKey(line), source = sourceLines.get(key), qty = Number(line.qty);
-      if (!source) throw new Error('الصنف أو وحدة القياس غير موجودة في الفاتورة الأصلية');
+      const key = resolveSourceKey(line), source = sourceLines.get(key), qty = Number(line.qty);
       if (!Number.isFinite(qty) || qty <= 0) throw new Error('كميات المرتجع يجب أن تكون أرقاماً أكبر من صفر');
       if ((returnedBySource.get(key) || 0) + qty > source.qty + 1e-9) {
         throw new Error(`كمية المرتجع تتجاوز المتبقي من سطر الفاتورة: ${source.name || line.id}`);
