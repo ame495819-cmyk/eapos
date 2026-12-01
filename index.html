@@ -1045,7 +1045,10 @@ function supplierBalance(sid){
   const invoiceNet=purchases.reduce((sum,p)=>sum+Number(p.total||0)-Math.max(Number(p.returned||0),returnedByInvoice.get(String(p.id))||0)-Number(p.paid||0),0);
   const openingNet=Number(supplier?.openingBalance||0)-Number(supplier?.openingPaid||0);
   const net=Number((invoiceNet+openingNet).toFixed(2));
-  return {gross,returns,paid,due:Math.max(0,net),credit:Math.max(0,-net)};
+  const availableCredits=(db.supplierCredits||[])
+    .filter(x=>String(x.supplierId)===String(sid))
+    .reduce((sum,x)=>sum+Math.max(0,Number(x.amount||0)-Number(x.applied||0)),0);
+  return {gross,returns,paid,due:Math.max(0,net),credit:Number((Math.max(0,-net)+availableCredits).toFixed(2))};
 }
 function renderSupplierLedger(){if(!$('supplierLedgerRows'))return;const q=normSearch($('supplierLedgerSearch')?.value||''),f=$('supplierLedgerFrom')?.value||'',t=$('supplierLedgerTo')?.value||'';const list=db.suppliers.filter(s=>normSearch(s.name+' '+s.phone).includes(q));$('supplierLedgerRows').innerHTML=list.map(s=>{const bal=supplierBalance(s.id);return `<tr><td>${s.name}</td><td>${money(bal.gross)}</td><td>${money(bal.returns)}</td><td>${money(bal.paid)}</td><td><b>${money(bal.due)}</b></td><td><button class="btn small primary" onclick="showSupplierStatement('${s.id}')">عرض الكشف</button></td></tr>`}).join('')||'<tr><td colspan="6" class="empty">لا يوجد موردون مطابقون</td></tr>'}
 function showSupplierStatement(sid){
