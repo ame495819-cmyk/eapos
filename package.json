@@ -7,7 +7,6 @@
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
-    "rebuild:native": "electron-rebuild -f -w better-sqlite3 -v 45.5.0 -a x64",
     "license:generate": "node tools/license-generator.cjs",
     "test:db": "node tests/run_db_tests.cjs",
     "test:license-generator": "node tests/license_generator_tests.cjs",
@@ -27,11 +26,10 @@
     "test:protected": "node tests/protected_build_tests.cjs"
   },
   "dependencies": {
-    "better-sqlite3": "12.11.1",
+    "better-sqlite3": "13.2.0",
     "bwip-js": "4.5.1"
   },
   "devDependencies": {
-    "@electron/rebuild": "4.2.1",
     "electron": "45.5.0",
     "electron-builder": "26.18.1",
     "javascript-obfuscator": "4.1.1"
