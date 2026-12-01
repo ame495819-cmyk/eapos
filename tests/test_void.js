@@ -29,7 +29,7 @@ const s1=db.loadState();
 t('sale gone from sales',()=>assert(!s1.sales.some(x=>x.id==='S-00001')&&s1.sales.length===4));
 t('stock restored (+2)',()=>assert.strictEqual(s1.items.find(i=>i.id==='I1').qty,52));
 t('cash + stock movements of invoice removed, other cash kept',()=>{assert(!s1.cashMovements.some(c=>c.ref==='S-00001'));assert(s1.cashMovements.some(c=>c.ref==='S-00005'));assert(!s1.stockMovements.some(m=>m.ref==='S-00001'));});
-t('voided record kept with reason/user/snapshot',()=>{const v=s1.voidedSales.find(x=>x.id==='S-00001');assert(v&&v.voidedBy==='مدير'&&v.total===40&&v.removed.cashMovements.length===1&&v.removed.stockMovements.length===1);});
+t('voided record kept with reason/user/snapshot',()=>{const v=s1.voidedSales.find(x=>x.id==='S-00001');assert(v&&v.voidedBy==='مدير'&&v.voidReason==='غلط'&&v.total===40&&v.removed.cashMovements.length===1&&v.removed.stockMovements.length===1);});
 t('audit entry written',()=>assert(s1.auditLog.some(a=>a.action==='sale_voided'&&a.details.saleId==='S-00001')));
 t('profit report drops the voided invoice',()=>{const after=db.getDetailedProfitReport({period:'all'});assert(JSON.stringify(after)!==JSON.stringify(before));assert(!JSON.stringify(after).includes('S-00001'));});
 thr(()=>db.voidSale({id:'S-00001',reason:'تاني',user:'a'}),/غير موجودة|ملغاة/,'double void');
