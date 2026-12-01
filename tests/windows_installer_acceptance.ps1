@@ -27,10 +27,20 @@ function Install-EaPOS {
 }
 
 Install-EaPOS
-$unpacked = Join-Path $installDir 'resources\app.asar.unpacked'
+$resources = Join-Path $installDir 'resources'
+$unpacked = Join-Path $resources 'app.asar.unpacked'
 $nativeSqlite = Get-ChildItem -Path $unpacked -Recurse -Filter 'better_sqlite3.node' -File -ErrorAction SilentlyContinue |
   Select-Object -First 1
-if (-not $nativeSqlite) { throw 'better-sqlite3 N-API binary was not unpacked beside app.asar.' }
+if (-not $nativeSqlite) {
+  $asar = Join-Path $resources 'app.asar'
+  if (Test-Path $asar) {
+    $asarEntries = & node -e "const a=require('@electron/asar'); console.log(a.listPackage(process.argv[1]).filter(x => /better_sqlite3\\.node$/i.test(x)).join('\\n'))" $asar
+    Write-Host "SQLite native entries inside app.asar: $asarEntries"
+  }
+  $otherNative = Get-ChildItem -Path $resources -Recurse -Filter 'better_sqlite3.node' -File -ErrorAction SilentlyContinue
+  if ($otherNative) { Write-Host "SQLite native files elsewhere: $($otherNative.FullName -join '; ')" }
+  throw 'better-sqlite3 N-API binary was not unpacked beside app.asar.'
+}
 
 # Install the same version again to exercise the normal NSIS upgrade path.
 Install-EaPOS

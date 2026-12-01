@@ -83,7 +83,9 @@
     },
     "asarUnpack": [
       "**/*.node",
-      "node_modules/better-sqlite3/**"
+      "node_modules/better-sqlite3/**",
+      "**/node_modules/better-sqlite3/**",
+      "**/better_sqlite3.node"
     ]
   },
   "engines": {
