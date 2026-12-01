@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self';">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مركز إصدار تراخيص EaPOS</title>
+<style>
+:root{color-scheme:dark;font-family:Tahoma,Arial,sans-serif;background:#0b1220;color:#e5edf8}
+*{box-sizing:border-box}body{margin:0;padding:30px;background:radial-gradient(ellipse at 85% 0,#17345a 0,transparent 42%),#0b1220}
+main{max-width:850px;margin:auto}.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}
+.brand{display:flex;align-items:center;gap:14px}.logo{width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,#06b6d4,#2563eb);display:grid;place-items:center;font-size:22px;font-weight:bold;color:white}
+h1{font-size:25px;margin:0 0 6px}.sub{color:#9aabc2;font-size:13px}.version{color:#8bdcf4;border:1px solid #23516a;padding:8px 12px;border-radius:30px;font-size:12px}
+.panel{background:rgba(18,31,51,.94);border:1px solid #263b58;border-radius:20px;padding:24px;margin-bottom:18px;box-shadow:0 16px 40px #0003}
+.panel h2{font-size:17px;margin:0 0 18px}.keyrow{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px;background:#101e31;border:1px solid #2a405d;border-radius:13px}
+.status{font-size:13px;color:#fbbf24}.status.ok{color:#6ee7b7}.hint{font-size:12px;color:#94a9c2;line-height:1.8;margin:10px 0 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.field{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}.field.full{grid-column:1/-1}
+label{font-size:13px;color:#c5d3e5}input,select{width:100%;background:#0b1728;border:1px solid #314762;color:#f3f7fc;border-radius:11px;padding:13px;font:inherit;outline:none}input:focus,select:focus{border-color:#22c5e5;box-shadow:0 0 0 3px #22c5e51c}
+input::placeholder{color:#637993}.types{display:flex;gap:10px}.type{flex:1;padding:13px;border:1px solid #344a66;border-radius:12px;background:#0d1a2c;cursor:pointer;text-align:center;color:#cbd5e1}.type.active{border-color:#22c5e5;background:#103047;color:#a5f3fc}
+button{font:inherit;border:0;border-radius:11px;padding:12px 17px;cursor:pointer;font-weight:bold}.primary{background:linear-gradient(110deg,#0891b2,#2563eb);color:white}.secondary{background:#263b56;color:#e4edf8}.primary:disabled{opacity:.45;cursor:not-allowed}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}.message{display:none;margin-top:16px;padding:14px;border-radius:12px;font-size:13px;line-height:1.8;white-space:pre-wrap}.message.error{display:block;background:#431f2b;border:1px solid #87364b;color:#fecdd3}.message.success{display:block;background:#10372f;border:1px solid #216b58;color:#a7f3d0}
+.result{display:none;margin-top:18px}.result textarea{height:100px;direction:ltr;text-align:left;font:12px Consolas,monospace;resize:vertical}.foot{color:#7388a3;font-size:11px;text-align:center;margin-top:20px}
+@media(max-width:650px){body{padding:16px}.grid{grid-template-columns:1fr}.top{align-items:flex-start}.version{display:none}.panel{padding:18px}}
+</style>
+</head>
+<body><main>
+<header class="top"><div class="brand"><div class="logo">E</div><div><h1>مركز إصدار تراخيص EaPOS</h1><div class="sub">إصدار آمن وسريع لمفاتيح تفعيل العملاء</div></div></div><div class="version">Developer Tool · v1</div></header>
+<section class="panel">
+<h2>🔐 مفتاح التوقيع</h2>
+<div class="keyrow"><div><div id="keyStatus" class="status">جارٍ فحص المفتاح…</div><div class="hint">يُحفظ المفتاح الخاص مشفرًا بواسطة Windows DPAPI لهذا المستخدم فقط، ولا يدخل في ملف تثبيت العميل.</div></div><button id="chooseKey" class="secondary">اختيار ملف PEM</button></div>
+</section>
+<section class="panel">
+<h2>إصدار ترخيص جديد</h2>
+<div class="grid">
+<div class="field full"><label for="machine">كود الجهاز الظاهر في EaPOS</label><input id="machine" placeholder="EP-XXXXXXXXXXXXXXXXXXXXXXXX" maxlength="27" autocomplete="off" dir="ltr"></div>
+<div class="field full"><label for="customer">اسم العميل أو المحل</label><input id="customer" placeholder="مثال: مؤسسة أولاد رجب للكهرباء والصيانة" maxlength="200"></div>
+<div class="field full"><label>نوع الترخيص</label><div class="types"><div id="trial" class="type active" role="button" tabindex="0">تجريبي</div><div id="perpetual" class="type" role="button" tabindex="0">دائم</div></div></div>
+<div class="field" id="daysWrap"><label for="days">مدة التجربة بالأيام</label><input id="days" type="number" min="1" max="3650" value="3"></div>
+<div class="field"><label>مكان حفظ ملفات التراخيص</label><input id="folder" readonly></div>
+</div>
+<div class="actions"><button id="issue" class="primary" disabled>إنشاء الترخيص ونسخه</button><button id="openFolder" class="secondary">فتح مجلد التراخيص</button></div>
+<div id="message" class="message"></div>
+<div id="result" class="result"><label for="token">مفتاح التفعيل الناتج (تم نسخه تلقائيًا)</label><textarea id="token" readonly></textarea><div class="actions"><button id="copy" class="secondary">نسخ المفتاح مرة أخرى</button></div></div>
+</section>
+<div class="foot">أداة داخلية للمطوّر فقط — لا ترسل هذا البرنامج أو المفتاح الخاص إلى العملاء.</div>
+</main><script src="renderer.js"></script></body></html>
