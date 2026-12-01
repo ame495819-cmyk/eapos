@@ -4237,11 +4237,8 @@ function openingFieldValue(old,inputId){const el=$(inputId);if(!el)return Number
   const inject=(anchorId,html)=>{const a=$(anchorId);const grid=a&&a.closest('.formgrid');if(grid&&!grid.querySelector('.eapos-opening-field'))grid.insertAdjacentHTML('beforeend',html);};
   const _oc=openCustomer;openCustomer=function(x){_oc.apply(this,arguments);inject('cName',openingHtml(x||{},'cOpening','رصيد سابق على العميل (مديونية قبل استخدام البرنامج)'));};
   const _os=openSupplier;openSupplier=function(x){_os.apply(this,arguments);inject('spName',openingHtml(x||{},'spOpening','رصيد سابق للمورد (مبلغ مستحق له قبل استخدام البرنامج)'));};
-  const find=(list,pred)=>(list||[]).find(pred);
-  const _cd=customerDueByName;
-  customerDueByName=function(name){const r=_cd.apply(this,arguments);const c=find(db.customers,x=>normSearch(x.name)===normSearch(name));const o=Number(c&&c.openingBalance)||0;if(!o)return r;const p=Math.min(o,Number(c.openingPaid)||0);return {...r,total:r.total+o,paid:r.paid+p,due:r.due+(o-p)};};
-  const _sb=supplierBalance;
-  supplierBalance=function(sid){const r=_sb.apply(this,arguments);const s=find(db.suppliers,x=>String(x.id)===String(sid));const o=Number(s&&s.openingBalance)||0;if(!o)return r;const p=Math.min(o,Number(s.openingPaid)||0);const net=Number((r.due-r.credit+(o-p)).toFixed(2));return {...r,gross:r.gross+o,paid:r.paid+p,due:Math.max(0,net),credit:Math.max(0,-net)};};
+  // The core customerDueByName and supplierBalance functions already include
+  // openingBalance/openingPaid. Do not wrap them and add the opening debt twice.
 })();
 
 /* Statement rows for opening balances */
