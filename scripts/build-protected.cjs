@@ -81,11 +81,12 @@ async function smokeTestStage(stage) {
   fs.unlinkSync(path.join(stage, I.MANIFEST));
 }
 
-function writeProtectedPackageJson(stage, root) {
+function writeProtectedPackageJson(stage, root, { forceCodeSigning = process.env.EAPOS_REQUIRE_AUTHENTICODE === '1' } = {}) {
   const pkg = JSON.parse(fs.readFileSync(path.join(stage, 'package.json'), 'utf8'));
   const extra = JSON.parse(fs.readFileSync(path.join(root, 'electron-builder.protected.json'), 'utf8'));
   pkg.eaposProtected = true;
   pkg.build = { ...pkg.build, ...extra };
+  if (forceCodeSigning) pkg.build.forceCodeSigning = true;
   pkg.build.files = [...new Set([...(pkg.build.files || []), 'print-designer.js', 'integrity.json'])];
   // Keep the staged manifest aligned with package-lock.json for npm ci.
   // electron-builder excludes devDependencies from the packaged application,
