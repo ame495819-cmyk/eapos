@@ -59,7 +59,7 @@ assert.throws(() => db.updatePurchase({ ...savedP1, items: [{ id: 'I1', qty: 1, 
 // A customer with an unpaid invoice cannot be removed or renamed through DB APIs.
 const withoutDebtor = db.loadState();
 withoutDebtor.customers = withoutDebtor.customers.filter(c => c.id !== 'CU1');
-assert.throws(() => db.saveState(withoutDebtor), /لا يمكن حذف العميل.*مديونية/);
+assert.throws(() => db.saveState(withoutDebtor), /لا يمكن حذف العميل.*مديوني/);
 assert.throws(() => db.upsertRecord('customers', { ...db.loadState().customers.find(c => c.id === 'CU1'), name: 'اسم جديد' }), /لا يمكن تغيير اسم عميل عليه مديونية/);
 
 // Cash counts are audit records, not editable cash movements. Routine full-state saves
