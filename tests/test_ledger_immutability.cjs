@@ -46,9 +46,6 @@ const snap = () => { const s = db.loadState(); const r = db.getDetailedProfitRep
   const cash = s.cashMovements.reduce((n, m) => n + (m.direction === 'in' ? 1 : -1) * Number(m.amount), 0);
   return { returns: s.salesReturns.length, ret: s.salesReturns[0].total, pays: s.customerPayments.length, pay: s.customerPayments[0].amount,
     cash, s2paid: s.sales.find(x => x.id === 'S2').paid, net: r.netSales, profit: r.netProfit ?? r.grossProfit }; };
-const before = snap();
-assert.equal(before.ret, 50); assert.equal(before.pay, 40);
-
 // Editing a saved sale/purchase must resolve units from the current item master,
 // not trust a client-provided conversion factor.
 db.createSale({ id: 'S3', date: now, customer: 'عميل نقدي', pay: 'نقدي', items: [{ id: 'I1', qty: 1, price: 50, unit: 'قطعة', unitFactor: 1 }], subtotal: 50, discount: 0, total: 50, paid: 50 });
@@ -57,6 +54,8 @@ assert.throws(() => db.updateSale({ ...savedS3, items: [{ id: 'I1', qty: 1, pric
 db.createPurchase({ id: 'P1', date: now, supplierId: 'SU1', pay: 'آجل', paid: 0, items: [{ id: 'I1', qty: 1, cost: 10, unit: 'قطعة', unitFactor: 1 }], subtotal: 10, discount: 0, total: 10 });
 const savedP1 = db.loadState().purchases.find(x => x.id === 'P1');
 assert.throws(() => db.updatePurchase({ ...savedP1, items: [{ id: 'I1', qty: 1, cost: 100, unit: 'علبة', unitFactor: 100 }], subtotal: 100, discount: 0, total: 100 }), /معامل تحويل/);
+const before = snap();
+assert.equal(before.ret, 50); assert.equal(before.pay, 40);
 
 // A customer with an unpaid invoice cannot be removed or renamed through DB APIs.
 const withoutDebtor = db.loadState();
