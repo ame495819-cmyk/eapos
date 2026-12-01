@@ -2041,6 +2041,7 @@ function openDatabase(filename, backupLimit = 2) {
     const ref = String(original.ref || '');
     const linked = !!original.returnId || !!original.transferId ||
       (state.sales || []).some(x => String(x.id) === ref) ||
+      (state.voidedSales || []).some(x => String(x.id) === ref || String(x.saleId || '') === ref) ||
       (state.purchases || []).some(x => String(x.id) === ref) ||
       (state.salesReturns || []).some(x => String(x.id) === ref) ||
       (state.purchaseReturns || []).some(x => String(x.id) === ref) ||
