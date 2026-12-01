@@ -298,6 +298,10 @@ function openDatabase(filename, backupLimit = 2) {
           const supplier = readOne('suppliers', record.supplierId);
           if (!supplier || supplier.archived) throw new Error('المورد المحدد غير موجود أو مؤرشف');
         }
+        if (['sales','customerPayments','customerCredits','heldSales'].includes(key)) {
+          const customer = findCustomerRecord(record.customer);
+          if (customer?.archived) throw new Error('العميل مؤرشف؛ أعد تفعيله قبل تسجيل حركة جديدة');
+        }
         insertOperationalRecord(key, record); added++;
       } else if (canonical(existing.get(id)) !== canonical(record)) changed++;
     });
@@ -732,6 +736,7 @@ function openDatabase(filename, backupLimit = 2) {
     if (!sale || !sale.id || !Array.isArray(sale.items) || !sale.items.length) throw new Error('بيانات فاتورة البيع غير مكتملة');
     if (sql.prepare('SELECT 1 AS ok FROM sales WHERE id=?').get(String(sale.id))) throw new Error('رقم الفاتورة مستخدم بالفعل');
     if (sql.prepare('SELECT 1 AS ok FROM voided_sales WHERE id=?').get(String(sale.id))) throw new Error('رقم الفاتورة مستخدم بالفعل في فاتورة ملغاة');
+    if (sale.customer && findCustomerRecord(sale.customer)?.archived) throw new Error('العميل مؤرشف؛ أعد تفعيله قبل تسجيل فاتورة بيع جديدة');
 
     if (sale.pay === 'آجل') {
       const cust = String(sale.customer || '').trim();
@@ -1655,6 +1660,9 @@ function openDatabase(filename, backupLimit = 2) {
     const row = sql.prepare("SELECT payload FROM sales WHERE id=?").get(sid);
     if (!row) throw new Error('فاتورة البيع غير موجودة');
     const oldSale = JSON.parse(row.payload);
+    if (normName(sale.customer) !== normName(oldSale.customer) && sale.customer && findCustomerRecord(sale.customer)?.archived) {
+      throw new Error('العميل مؤرشف؛ أعد تفعيله قبل نقل الفاتورة إليه');
+    }
     const allocatedPayment = sql.prepare("SELECT 1 AS ok FROM customer_payments, json_each(customer_payments.payload, '$.allocations') AS a WHERE json_extract(a.value, '$.invoiceId') = ? LIMIT 1").get(sid);
     if (allocatedPayment) throw new Error('لا يمكن تعديل فاتورة عليها تحصيلات عميل موزعة؛ راجع التحصيلات أولاً');
     const advanceUse = sql.prepare("SELECT 1 AS ok FROM customer_credits, json_each(customer_credits.payload, '$.applications') AS a WHERE json_extract(a.value, '$.saleId')=? LIMIT 1").get(sid);
@@ -2012,6 +2020,7 @@ function openDatabase(filename, backupLimit = 2) {
     const amount=Number(payment?.amount),customer=String(payment?.customer||'').trim();
     if(!payment?.id||readOne('customerPayments',payment.id))throw new Error('رقم التحصيل غير صالح أو مستخدم');
     if(!customer)throw new Error('اسم العميل مطلوب');
+    if(findCustomerRecord(customer)?.archived)throw new Error('العميل مؤرشف؛ أعد تفعيله قبل تسجيل تحصيل جديد');
     if(!Number.isFinite(amount)||amount<=0)throw new Error('قيمة التحصيل يجب أن تكون أكبر من صفر');
     let invoices=readParty('sales',customer).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
     if(payment.invoiceId)invoices=invoices.filter(x=>String(x.id)===String(payment.invoiceId));
