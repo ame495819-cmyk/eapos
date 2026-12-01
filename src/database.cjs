@@ -1975,7 +1975,7 @@ function openDatabase(filename, backupLimit = 2) {
   const voidExpense = id => sql.transaction(() => {
     assertOpenWorkday();
     const state=loadState(); if(!state) throw new Error('قاعدة البيانات غير مهيأة');
-    const expense=state.expenses.find(x=>x.id===id); if(!expense || expense.status==='void') throw new Error('المصروف غير موجود أو ملغي');
+    const expense=state.expenses.find(x=>x.id===id); if(!expense || ['void','voided'].includes(String(expense.status||'').toLowerCase())) throw new Error('المصروف غير موجود أو ملغي');
     assertOpenWorkday(expense.date);
     for (const movement of state.cashMovements || []) {
       if (String(movement.ref) === String(id) && movement.deptId === undefined) {
