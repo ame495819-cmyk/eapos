@@ -1005,7 +1005,10 @@ function showSupplierStatement(sid){
     date:x.date,label:'مرتجع شراء',debit:0,credit:Number(x.total||0),ref:x.id
   }));
   const supplierPayments=(db.supplierPayments||[]).filter(x=>String(x.supplierId)===String(sid));
-  const recordedLater=supplierPayments.filter(x=>!x.initial).reduce((sum,x)=>sum+Number(x.amount||0),0);
+  const recordedLater=supplierPayments.filter(x=>!x.initial).reduce((sum,x)=>{
+    const openingPart=(x.allocations||[]).filter(a=>String(a.invoiceId)==='OPENING').reduce((n,a)=>n+Number(a.amount||0),0);
+    return sum+Math.max(0,Number(x.amount||0)-openingPart);
+  },0);
   const explicitInitial=(db.purchases||[]).filter(x=>String(x.supplierId)===String(sid)).reduce((sum,x)=>sum+Number(x.initialPaid||0),0);
   const legacyInitial=Math.max(0,(db.purchases||[]).filter(x=>String(x.supplierId)===String(sid)).reduce((sum,x)=>sum+Number(x.paid||0),0)-recordedLater-explicitInitial);
   if(legacyInitial>0)events.push({date:'',label:'مدفوعات سابقة غير مفصلة',debit:0,credit:legacyInitial,ref:'LEGACY'});
