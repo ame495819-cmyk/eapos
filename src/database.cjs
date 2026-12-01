@@ -1078,9 +1078,13 @@ function openDatabase(filename, backupLimit = 2) {
       oldValueMap.set(id, (oldValueMap.get(id) || 0) + value);
     }
     for (const l of purchase.items || []) {
-      const id = String(l.id), factor = Number(l.unitFactor) > 0 ? Number(l.unitFactor) : 1;
+      const id = String(l.id), irow = sql.prepare('SELECT payload FROM items WHERE id=?').get(id);
+      const item = irow ? JSON.parse(irow.payload) : null;
+      if (!item || item.archived) throw new Error(`الصنف غير متاح للشراء: ${l.name || id}`);
+      const resolvedUnit = resolveItemUnit(item, l), factor = resolvedUnit.factor;
       const qty = Number(l.qty || 0) * factor, value = qty * (Number(l.cost || 0) / factor) * newCostRatio;
-      if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(value) || value < 0) throw new Error('كميات أو تكاليف الأصناف المشتراة غير صحيحة');
+      if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(Number(l.cost)) || Number(l.cost) < 0 || !Number.isFinite(value) || value < 0) throw new Error('كميات أو تكاليف الأصناف المشتراة غير صحيحة');
+      l.name = item.name; l.unit = resolvedUnit.name; l.unitFactor = factor;
       newQtyMap.set(id, (newQtyMap.get(id) || 0) + qty);
       newValueMap.set(id, (newValueMap.get(id) || 0) + value);
     }
@@ -1551,15 +1555,15 @@ function openDatabase(filename, backupLimit = 2) {
     const getItem = sql.prepare('SELECT payload FROM items WHERE id=?');
     for (const l of sale.items) {
       const qty = Number(l.qty), price = Number(l.price);
-      const factor = Number(l.unitFactor) > 0 ? Number(l.unitFactor) : 1;
-      if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price < 0 || !Number.isFinite(factor) || factor <= 0) {
-        throw new Error('كميات وأسعار ووحدات الأصناف في الفاتورة غير صحيحة');
+      if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price < 0) {
+        throw new Error('كميات وأسعار الأصناف في الفاتورة غير صحيحة');
       }
       const irow = getItem.get(String(l.id));
       const item = irow ? JSON.parse(irow.payload) : null;
       if (!item || item.archived) throw new Error(`الصنف غير متاح للبيع: ${l.name || l.id}`);
+      const resolvedUnit = resolveItemUnit(item, l), factor = resolvedUnit.factor;
       l.name = item.name;
-      l.unit = l.unit || item.baseUnit || 'قطعة';
+      l.unit = resolvedUnit.name;
       l.unitFactor = factor;
       // Match createSale: store the historical average cost in the selected unit.
       l.cost = (Number(item.avgCost ?? item.cost) || 0) * factor;
