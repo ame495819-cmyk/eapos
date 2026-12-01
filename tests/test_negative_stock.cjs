@@ -19,4 +19,11 @@ assert.throws(()=>db.createPurchase({id:'P-1',date:new Date().toISOString(),supp
 db.adjustStock({itemId:'I1',qty:20});
 db.createSale({id:'S-5',date:new Date().toISOString(),customer:'عميل نقدي',pay:'نقدي',paid:100,total:100,subtotal:100,discount:0,items:[{id:'I1',qty:1,price:100,unit:'علبة',unitFactor:10}]});
 assert.strictEqual(db.loadState().items.find(x=>x.id==='I1').qty,10,'one carton must deduct exactly its configured ten base pieces');
+// Voided invoices retain the original unit definition even after stock returns to zero.
+db.createSale({id:'S-6',date:new Date().toISOString(),customer:'عميل نقدي',pay:'نقدي',paid:10,total:10,subtotal:10,discount:0,items:[{id:'I1',qty:1,price:10,unit:'قطعة',unitFactor:1}]});
+db.voidSale({id:'S-6',user:'اختبار'});
+db.adjustStock({itemId:'I1',qty:0});
+const itemBeforeUnitEdit=db.loadState().items.find(x=>x.id==='I1');
+db.upsertRecord('items',{...itemBeforeUnitEdit,baseUnit:'متر',units:[]});
+assert.strictEqual(db.loadState().items.find(x=>x.id==='I1').baseUnit,'قطعة','voided sale history must lock the original unit definition');
 console.log('negative stock policy: PASS');
