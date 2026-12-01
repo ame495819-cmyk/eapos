@@ -38,6 +38,8 @@ jobs:
       - name: Run complete automated suite
         run: npm run test:all
       - name: Run large inventory sales performance smoke test
-        run: npm run bench:sales -- 1000
+        env:
+          EAPOS_BENCH_MAX_MS: 120000
+        run: npm run bench:sales -- 6000
       - name: Verify Windows DPAPI license storage
         run: node tests/license_dpapi_test.cjs
