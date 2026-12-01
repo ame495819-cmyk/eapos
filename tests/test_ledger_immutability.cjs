@@ -47,10 +47,28 @@ tamperedCounts.cashCounts = [];
 db.saveState(tamperedCounts);
 assert.equal(db.loadState().cashCounts.find(x => x.id === 'COUNT-1').actual, expectedCash - 15, 'cash count cannot be edited or deleted through routine save');
 
+// Generic item edits cannot alter live stock or purchase cost. Only the
+// dedicated purchase/stock-adjustment/stocktake operations may do that.
+db.upsertRecord('items', { ...db.loadState().items.find(x => x.id === 'I1'), name: 'صنف معدل', qty: 999, cost: 999, avgCost: 777, price: 55 });
+const protectedItem = db.loadState().items.find(x => x.id === 'I1');
+assert.equal(protectedItem.qty, 6, 'generic item edit cannot change stock quantity');
+assert.equal(protectedItem.cost, 10, 'generic item edit cannot change purchase cost');
+assert.equal(protectedItem.avgCost, 10, 'generic item edit cannot change average purchase cost');
+assert.equal(protectedItem.price, 55, 'generic item edit may still change sale price');
+assert.ok(db.loadState().auditLog.some(e => e.action === 'item_master_stock_edit_blocked'), 'blocked stock/cost edits are audited');
+
 // Item history and non-zero stock force archive, never physical deletion.
 const itemResult = db.removeOrArchiveItem('I1');
 assert.equal(itemResult.action, 'archived');
 assert.equal(db.loadState().items.find(x => x.id === 'I1').archived, true);
+
+// A used unit name cannot be changed or deleted because old documents retain it.
+db.upsertRecord('measurementUnits', { id: 'U1', name: 'قطعة', isActive: true });
+const unitState = db.loadState();
+unitState.measurementUnits = [{ id: 'U1', name: 'قطعة', isActive: true }];
+db.saveState(unitState);
+assert.throws(() => db.upsertRecord('measurementUnits', { id: 'U1', name: 'وحدة جديدة', isActive: true }), /لا يمكن تغيير اسم وحدة مستخدمة/);
+assert.throws(() => db.deleteMeasurementUnit('U1'), /لا يمكن حذف وحدة مستخدمة/);
 
 // Edit old return and old collection, delete cash movements, through a full save.
 const edited = db.loadState();
