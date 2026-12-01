@@ -77,7 +77,9 @@ function writeProtectedPackageJson(stage, root) {
   pkg.eaposProtected = true;
   pkg.build = { ...pkg.build, ...extra };
   pkg.build.files = [...new Set([...(pkg.build.files || []), 'print-designer.js', 'integrity.json'])];
-  delete pkg.devDependencies['javascript-obfuscator'];
+  // Keep the staged manifest aligned with package-lock.json for npm ci.
+  // electron-builder excludes devDependencies from the packaged application,
+  // so the obfuscator is not shipped with the customer runtime.
   fs.writeFileSync(path.join(stage, 'package.json'), JSON.stringify(pkg, null, 2));
 }
 
