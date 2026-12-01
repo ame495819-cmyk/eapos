@@ -21,6 +21,7 @@
     "test:license": "node tests/license_tests.cjs && node tests/license_generator_tests.cjs && node tests/license_tool_tests.cjs && node tests/integrity_tests.cjs",
     "test:all": "npm run test:db && npm run test:negative-stock && npm run test:unknown-cost && npm run test:held-sales && npm run test:opening-balances && npm run test:reset-safety && npm run test:license && npm run test:business && npm run test:ui && npm run test:protected",
     "bench:sales": "node tests/bench_sales.cjs",
+    "test:stress": "node tests/stress_accounting_performance.cjs",
     "dist:protected": "node scripts/build-protected.cjs",
     "license:tool": "node tools/license-tool.cjs",
     "test:protected": "node tests/protected_build_tests.cjs"
@@ -68,9 +69,7 @@
       }
     ],
     "win": {
-      "target": [
-        "nsis"
-      ],
+      "target": ["nsis"],
       "artifactName": "EaPOS_Setup_${version}.${ext}"
     },
     "nsis": {
