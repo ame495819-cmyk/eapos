@@ -118,7 +118,7 @@ assert.equal(invoiceNetDue, 32, 'supplier balance must net return credit exactly
 assert.equal(s.supplierCredits.filter(x => x.supplierId === 'SUP1').reduce((a, x) => a + (x.applied || 0), 0), 18, 'supplier credit should be marked applied');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const proUpdate = fs.readFileSync(path.join(__dirname, '..', 'eapos-pro-update.js'), 'utf8');
-const matches = [...html.matchAll(/function supplierBalance\(sid\)\{[^\n]*\}/g)];
+const matches = [...html.matchAll(/function supplierBalance\(sid\)\{[\s\S]*?\n\}/g)];
 assert(matches.length >= 1, 'supplier balance helper exists');
 const helper = matches[matches.length - 1][0];
 const uiBalance = vm.runInNewContext(`${helper}; supplierBalance('SUP1')`, { db: s });
