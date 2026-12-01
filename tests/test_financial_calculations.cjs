@@ -191,7 +191,7 @@ const creditBalanceHelper = [...html.matchAll(/function customerDueByName\(name\
 assert(creditBalanceHelper.includes('Number(x.amount||0)-Number(x.applied||0)'), 'customer balance helper subtracts only the remaining unused advance');
 // Deleting a purchase must never clamp stock to zero and conceal a negative inventory reversal.
 db.createPurchase({ id: 'P-LOW-STOCK', supplierId: 'SUP1', date: now, pay: 'آجل', paid: 0, items: [{ id: 'I1', qty: 2, cost: 10 }] });
-const itemBeforeLowStockDelete = db.getItemRecord('I1'); itemBeforeLowStockDelete.qty = 1; db.upsertRecord('items', itemBeforeLowStockDelete);
+db.adjustStock({ itemId: 'I1', qty: 1, ref: 'TEST-LOW-STOCK' });
 assert.throws(() => db.deletePurchase('P-LOW-STOCK'), /المخزون الحالي لا يكفي/);
 assert(db.loadState().purchases.some(x => x.id === 'P-LOW-STOCK'), 'failed purchase deletion must roll back and preserve invoice');
 assert(!/function activeShift\(|function openShift\(|function closeShift\(|function reopenLastShift\(/.test(html), 'shift UI and lifecycle functions must be removed');
