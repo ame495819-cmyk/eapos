@@ -171,6 +171,9 @@ assert.equal(stockValueMoves.length, 1);
 assert.deepEqual({ qty: stockValueMoves[0].qty, before: stockValueMoves[0].before, after: stockValueMoves[0].after }, { qty: 4, before: 8, after: 12 });
 
 // Supplier deletion follows the same debt/history safeguards as customers.
+const supplierWithDebt = db.loadState();
+supplierWithDebt.suppliers = supplierWithDebt.suppliers.filter(x => x.id !== 'SU1');
+assert.throws(() => db.saveState(supplierWithDebt), /لا يمكن حذف المورد.*مديونية/, 'supplier with an outstanding invoice cannot be deleted');
 db.createSupplierPayment({ id: 'SP-SUPPLIER-FULL', supplierId: 'SU1', amount: 10, date: now });
 let supplierState = db.loadState();
 assert.equal(supplierState.purchases.find(x => x.id === 'P1').paid, 10, 'supplier debt is fully settled before archive');
