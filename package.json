@@ -88,8 +88,7 @@
     "node": ">=22.0.0"
   },
   "allowScripts": {
-    "better-sqlite3@12.11.1": true,
-    "electron@39.8.10": true,
-    "electron-winstaller@5.4.0": true
+    "better-sqlite3@13.2.0": true,
+    "electron@45.5.0": true
   }
 }
