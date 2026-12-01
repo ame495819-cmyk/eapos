@@ -835,6 +835,30 @@ function openDatabase(filename, backupLimit = 2) {
     }
     return null;
   };
+  const partyOutstandingBalance = (key, record) => {
+    if (key === 'customers') {
+      const sales = readParty('sales', record?.name || '');
+      const invoiceDue = sales.reduce((sum, sale) => {
+        const net = Math.max(0, Number(sale.total || 0) - Number(sale.returned || 0));
+        return sum + Math.max(0, net - Math.min(net, Math.max(0, Number(sale.paid || 0))));
+      }, 0);
+      return invoiceDue + openingRemaining(record);
+    }
+    if (key === 'suppliers') {
+      const purchases = readParty('purchases', record?.id || '');
+      const returns = readParty('purchaseReturns', record?.id || '');
+      const returnedByInvoice = new Map();
+      returns.forEach(ret => returnedByInvoice.set(String(ret.purchaseId),
+        (returnedByInvoice.get(String(ret.purchaseId)) || 0) + Number(ret.total || 0)));
+      const invoiceDue = purchases.reduce((sum, purchase) => sum + Math.max(0,
+        Number(purchase.total || 0) - Math.max(Number(purchase.returned || 0), returnedByInvoice.get(String(purchase.id)) || 0)
+          - Number(purchase.paid || 0)), 0);
+      const credits = readParty('supplierCredits', record?.id || '').reduce((sum, credit) =>
+        sum + Math.max(0, Number(credit.amount || 0) - Number(credit.applied || 0)), 0);
+      return Math.max(0, openingRemaining(record) + invoiceDue - credits);
+    }
+    return 0;
+  };
   const createPurchase = purchase => sql.transaction(() => {
     assertOpenWorkday(purchase?.date);
     ensureInitialized();
