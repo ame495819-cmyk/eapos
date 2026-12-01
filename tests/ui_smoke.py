@@ -28,8 +28,12 @@ with sync_playwright() as p:
     page=browser.new_page(viewport={'width':1440,'height':1000})
     page.set_content(html.replace('<head>','<head>'+native_stub(state,True)),wait_until='load')
     page.on('pageerror',lambda e:errs.append(str(e)+'\n'+getattr(e,'stack','')))
+    assert page.locator('#eaposStartupGate').is_visible(), 'startup gate must cover the dashboard before authentication checks'
+    assert page.locator('.app').evaluate("el=>getComputedStyle(el).visibility")=='hidden', 'dashboard must remain hidden before authentication'
     page.evaluate('()=>initStorage()')
     page.wait_for_timeout(400)
+    assert page.locator('#eaposStartupGate').count()==0, 'startup gate must close after successful authentication and storage initialization'
+    assert page.locator('.app').evaluate("el=>getComputedStyle(el).visibility")=='visible', 'dashboard must become visible only after authentication'
     assert page.locator('#maintenance').count()==0
     assert page.locator('.nav button[data-page="maintenance"]').count()==0
     assert 'نسيت بيانات الدخول' not in page.locator('body').inner_text()
@@ -68,7 +72,12 @@ with sync_playwright() as p:
     print('PASS quotation to sale handoff')
     login=browser.new_page()
     page_login=html.replace('<head>','<head>'+native_stub(state,False))
-    login.set_content(page_login,wait_until='load');login.on('pageerror',lambda e:errs.append(str(e)+'\n'+getattr(e,'stack','')));login.evaluate('()=>initStorage()');login.wait_for_timeout(150)
+    login.set_content(page_login,wait_until='load');login.on('pageerror',lambda e:errs.append(str(e)+'\n'+getattr(e,'stack','')))
+    assert login.locator('#eaposStartupGate').is_visible(), 'unauthenticated startup must initially show the startup gate'
+    assert login.locator('.app').evaluate("el=>getComputedStyle(el).visibility")=='hidden', 'dashboard must not flash before login'
+    login.evaluate('()=>initStorage()');login.wait_for_timeout(150)
+    assert login.locator('#eaposStartupGate').count()==0
+    assert login.locator('.app').evaluate("el=>getComputedStyle(el).visibility")=='hidden', 'dashboard must remain hidden while login is required'
     assert login.locator('#eaposLoginForm').count()==1
     assert login.get_by_text('نسيت بيانات الدخول؟ عرضها').count()==0
     print('PASS login screen no forgotten-password button')
