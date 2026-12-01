@@ -294,7 +294,7 @@ function openDatabase(filename, backupLimit = 2) {
       const id = String(getId(record, index, key));
       seen.add(id);
       if (!existing.has(id)) {
-        if (key === 'purchases' || key === 'supplierPayments') {
+        if (key === 'supplierPayments') {
           const supplier = readOne('suppliers', record.supplierId);
           if (!supplier || supplier.archived) throw new Error('المورد المحدد غير موجود أو مؤرشف');
         }
@@ -348,7 +348,15 @@ function openDatabase(filename, backupLimit = 2) {
         const existing = new Set(sql.prepare('SELECT id FROM purchases').all().map(row => String(row.id)));
         for (const record of records) {
           if (!record?.id || existing.has(String(record.id))) continue;
-          const supplier = readOne('suppliers', record.supplierId);
+          // Suppliers are iterated after purchases in COLLECTIONS. During a first
+          // full-state bootstrap, accept the matching incoming supplier only when
+          // no persisted supplier exists; a persisted archived supplier stays
+          // authoritative and cannot be bypassed by stale renderer state.
+          const persistedSupplier = readOne('suppliers', record.supplierId);
+          const incomingSupplier = !persistedSupplier
+            ? (state.suppliers || []).find(x => String(x.id) === String(record.supplierId))
+            : null;
+          const supplier = persistedSupplier || incomingSupplier;
           if (!supplier || supplier.archived) throw new Error('المورد المحدد غير موجود أو مؤرشف');
         }
       }

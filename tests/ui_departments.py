@@ -29,8 +29,16 @@ with sync_playwright() as p:
     pg.set_content(html.replace('<head>','<head>'+stub,1),wait_until='load')
     pg.evaluate("initStorage()"); pg.wait_for_timeout(800)
     pg.evaluate("go('cashbox')"); pg.evaluate("renderDepartmentPanels()")
+    # The fixture transactions are dated 2026-11-15. Set the report range
+    # explicitly so this regression stays valid when CI runs in another month.
+    pg.locator('#deptCashFrom').fill('2026-11-15')
+    pg.locator('#deptCashTo').fill('2026-11-15')
+    pg.evaluate("renderDepartmentPanels()")
     cash=pg.inner_text('#deptCashRows')
     pg.evaluate("go('reports')"); pg.evaluate("renderDepartmentPanels()")
+    pg.locator('#deptProfitFrom').fill('2026-11-15')
+    pg.locator('#deptProfitTo').fill('2026-11-15')
+    pg.evaluate("renderDepartmentPanels()")
     prof=pg.inner_text('#deptProfitRows')
     pg.evaluate("go('cashbox')"); pg.evaluate("openExpense()")
     has_sel=pg.evaluate("!!document.getElementById('eDept')")
