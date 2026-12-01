@@ -24,7 +24,7 @@ thr(()=>db.voidSale({id:'NOPE',reason:'غلط',user:'a'}),/غير موجودة/,
 let s0=db.loadState();assert.strictEqual(s0.sales.length,5);assert.strictEqual(s0.items.find(i=>i.id==='I1').qty,50);console.log('PASS nothing changed after rejected attempts');
 
 const before=db.getDetailedProfitReport({period:'all'});
-t('void today invoice',()=>{const r=db.voidSale({id:'S-00001',user:'مدير'});assert(r.success);});
+t('void today invoice',()=>{const r=db.voidSale({id:'S-00001',reason:'غلط',user:'مدير'});assert(r.success);});
 const s1=db.loadState();
 t('sale gone from sales',()=>assert(!s1.sales.some(x=>x.id==='S-00001')&&s1.sales.length===4));
 t('stock restored (+2)',()=>assert.strictEqual(s1.items.find(i=>i.id==='I1').qty,52));
