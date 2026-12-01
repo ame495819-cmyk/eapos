@@ -1,0 +1,28 @@
+{
+  "appId": "com.eapos.licensemanager",
+  "productName": "EaPOS License Manager",
+  "asar": true,
+  "directories": {
+    "output": "dist-license-tool"
+  },
+  "files": [
+    "package.json",
+    "tools/license-gui/**/*",
+    "tools/license-tool.cjs",
+    "tools/license-generator.cjs",
+    "src/license-public-key.pem",
+    "src/license-previous-public-key.pem",
+    "src/license.cjs"
+  ],
+  "extraMetadata": {
+    "main": "tools/license-gui/main.cjs",
+    "dependencies": {}
+  },
+  "win": {
+    "target": [
+      "portable"
+    ],
+    "artifactName": "EaPOS-License-Manager-${version}.${ext}",
+    "signAndEditExecutable": false
+  }
+}
