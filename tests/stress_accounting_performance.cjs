@@ -75,22 +75,6 @@ try {
     }
   });
 
-  timed('customerCollectionsMs', () => {
-    for (let i = 0; i < CUSTOMER_COUNT; i++) {
-      db.createCustomerPayment({
-        id: \`ST-CP-\${i + 1}\`, customer: customers[i].name, amount: 10, date: now
-      });
-    }
-  });
-
-  timed('supplierPaymentsMs', () => {
-    for (let i = 0; i < SUPPLIER_COUNT; i++) {
-      db.createSupplierPayment({
-        id: \`ST-SP-\${i + 1}\`, supplierId: suppliers[i].id, amount: 5, date: now
-      });
-    }
-  });
-
   timed('saleReturnsMs', () => {
     for (let i = 0; i < SALE_RETURNS; i++) {
       db.createSaleReturn({
@@ -101,6 +85,7 @@ try {
     }
   });
 
+
   timed('purchaseReturnsMs', () => {
     for (let i = 0; i < PURCHASE_RETURNS; i++) {
       db.createPurchaseReturn({
@@ -110,6 +95,25 @@ try {
       });
     }
   });
+
+
+  timed('customerCollectionsMs', () => {
+    for (let i = 0; i < CUSTOMER_COUNT; i++) {
+      db.createCustomerPayment({
+        id: \`ST-CP-\${i + 1}\`, customer: customers[i].name, amount: 10, date: now
+      });
+    }
+  });
+
+
+  timed('supplierPaymentsMs', () => {
+    for (let i = 0; i < SUPPLIER_COUNT; i++) {
+      db.createSupplierPayment({
+        id: \`ST-SP-\${i + 1}\`, supplierId: suppliers[i].id, amount: 5, date: now
+      });
+    }
+  });
+
 
   timed('indexedItemLookupsMs', () => {
     for (let i = 0; i < 1000; i++) {
