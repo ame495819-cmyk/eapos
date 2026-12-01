@@ -2960,6 +2960,7 @@
       const ref = String(m.ref || '');
       return !!m.returnId || !!m.transferId || !!m.reversesId ||
         (db.sales || []).some(x => String(x.id) === ref) ||
+        (db.voidedSales || []).some(x => String(x.id) === ref || String(x.saleId || '') === ref) ||
         (db.purchases || []).some(x => String(x.id) === ref) ||
         (db.salesReturns || []).some(x => String(x.id) === ref) ||
         (db.purchaseReturns || []).some(x => String(x.id) === ref) ||
