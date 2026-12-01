@@ -36,5 +36,9 @@ assert(db.includes("if (key === 'suppliers' && !options.replace)")&&db.includes(
 const supplierDelete=pro.match(/window.deleteSupplier = async function\(id\) \{[\s\S]*?\n  \};/)?.[0]||'';
 assert(supplierDelete.includes('supplier.archived = true')&&!supplierDelete.includes('db.supplierPayments = (db.supplierPayments || []).filter'),'supplier UI archives historical suppliers without deleting payments');
 assert(html.includes('db.suppliers.filter(s=>!s.archived)'),'archived suppliers cannot be selected for new purchase invoices');
+assert(db.includes('const reverseCashMovement')&&db.includes('reversesId'),'manual cash movements use append-only reversal entries');
+assert(main.includes("'eapos:cash-movement-reverse'")&&preload.includes("reverseCashMovement: queuedInvoke('eapos:cash-movement-reverse')"),'cash movement reversal is exposed through authorized IPC');
+const cashRenderer=pro.match(/renderCashbox = function\(\) \{[\s\S]*?\n  \};/)?.[0]||'';
+assert(cashRenderer.includes('reverseCashMovement')&&!cashRenderer.includes('openEditCashMovement(')&&!cashRenderer.includes('deleteCashMovement('),'cashbox does not offer destructive edit/delete controls for immutable ledger entries');
 assert(recovery.includes('recoverAdminPassword')&&recovery.includes('إعادة تعيين كلمة المرور'),'standalone recovery window');
 console.log('PASS static UI/security/feature contract checks');
