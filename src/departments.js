@@ -167,9 +167,22 @@
     const sum = k => r2(rows.reduce((a, x) => a + x[k], 0));
     const opening = n(db.settings && db.settings.openingCash) || n(db.shifts && db.shifts[0] && db.shifts[0].openingCash);
     return {
-      rows, openingCash: opening,
+      rows, openingCash: opening, totalOpeningCash: totalOpening(db),
       totals: { cashIn: sum('cashIn'), cashOut: sum('cashOut'), cashNet: sum('cashNet'), netSales: sum('netSales'), cogs: sum('cogs'), gross: sum('gross'), expenses: sum('expenses'), net: sum('net') }
     };
   }
-  return { compute, GENERAL, NONE };
+  // Whole-drawer opening cash = general opening + every main department's opening.
+  // Department openings are accounting splits of the same physical drawer, so the
+  // cashbox balance and the sum of department balances must start from the same total.
+  function totalOpening(db) {
+    const settings = (db && db.settings) || {};
+    const general = Math.max(0, n(settings.openingCash) || n(db && db.shifts && db.shifts[0] && db.shifts[0].openingCash));
+    const configured = settings.deptOpening && typeof settings.deptOpening === 'object' ? settings.deptOpening : {};
+    const depts = ((db && db.categories) || []).filter(c => !c.parentId).reduce((a, c) => {
+      const v = Object.prototype.hasOwnProperty.call(configured, String(c.id)) ? configured[String(c.id)] : c.openingCash;
+      return a + Math.max(0, n(v));
+    }, 0);
+    return r2(general + depts);
+  }
+  return { compute, totalOpening, GENERAL, NONE };
 });

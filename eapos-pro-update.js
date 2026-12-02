@@ -2922,7 +2922,7 @@
   const proOldRenderCashbox = renderCashbox;
   renderCashbox = function() {
     const rows = db.cashMovements || [];
-    const opening = Number(db.settings?.openingCash || 0);
+    const opening = window.EaposDepartments ? EaposDepartments.totalOpening(db) : Number(db.settings?.openingCash || 0);
     const totalIn = rows.filter(x => x.direction === 'in').reduce((a, x) => a + Number(x.amount || 0), 0);
     const totalOut = rows.filter(x => x.direction === 'out').reduce((a, x) => a + Number(x.amount || 0), 0);
     const continuousBalance = opening + totalIn - totalOut;

@@ -6,7 +6,7 @@
 <style>
 :root{--bg:#f3f6fb;--panel:#fff;--ink:#172033;--muted:#718096;--line:#e5eaf2;--blue:#2563eb;--blue2:#1d4ed8;--green:#16a34a;--orange:#f59e0b;--red:#dc2626;--nav:#101827}
 *{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink)}
-.app{display:flex;min-height:100vh}.sidebar{width:260px;background:var(--nav);color:#e5e7eb;padding:20px 14px;flex-shrink:0}
+.app{display:flex;min-height:100vh}html:not(.eapos-ready) .app{visibility:hidden}#eaposBoot{position:fixed;inset:0;z-index:999990;background:linear-gradient(135deg,#071426,#102b4d);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:Tahoma,Arial,sans-serif;direction:rtl}html.eapos-ready #eaposBoot{display:none}#eaposBoot b{font-size:30px;letter-spacing:1px}#eaposBoot button{padding:10px 22px;border:0;border-radius:9px;cursor:pointer;font-size:15px}.sidebar{width:260px;background:var(--nav);color:#e5e7eb;padding:20px 14px;flex-shrink:0}
 .brand{display:flex;align-items:center;gap:10px;padding:4px 10px 22px;border-bottom:1px solid #273244;margin-bottom:18px}.logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#60a5fa,#2563eb);display:grid;place-items:center;color:white;font-weight:bold;font-size:19px}.brand strong{font-size:19px;letter-spacing:.4px}.brand small{display:block;color:#93a4bb;font-size:11px;margin-top:4px}
 .nav{display:flex;flex-direction:column;gap:6px}.nav button{border:0;background:transparent;color:#f1f5f9;text-align:right;padding:13px 14px;border-radius:10px;font-size:16px;font-weight:600;cursor:pointer;display:flex;gap:12px;align-items:center;transition:background .15s ease,color .15s ease}.nav button:hover,.nav button.active{background:#2563eb;color:#fff}.nav .ico{width:24px;text-align:center;font-size:20px}
 .main{flex:1;min-width:0}.topbar{height:76px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 28px}.topbar h1{font-size:21px;margin:0}.topbar .sub{color:var(--muted);font-size:12px;margin-top:5px}.userpill{background:#eef4ff;color:#1e40af;padding:9px 13px;border-radius:20px;font-size:12px}
@@ -68,6 +68,7 @@ body{background:var(--bg);color:var(--ink)}
 </style>
 </head>
 <body data-build="EaPOS-v1.4.36">
+<div id="eaposBoot"><b>EaPOS</b><span id="eaposBootMsg">جارٍ التحميل…</span><button type="button" id="eaposBootRetry" style="display:none" onclick="document.getElementById('eaposBootRetry').style.display='none';document.getElementById('eaposBootMsg').textContent='جارٍ التحميل…';initStorage()">إعادة المحاولة</button></div>
 <div class="app">
 <aside class="sidebar">
  <div class="brand"><div class="logo">E</div><div><strong>EaPOS</strong><small>إدارة محل الكهرباء</small></div></div>
@@ -968,7 +969,7 @@ async function saveCashDrawerCount(){
   closeModal();renderCashbox();toast('تم حفظ جرد النقدية دون التأثير على رصيد الخزنة');
  }catch(e){toast('تعذر حفظ الجرد: '+e.message);}
 }
-function renderCashbox(){const rows=db.cashMovements||[];const opening=Number(db.settings?.openingCash||0);const totalIn=rows.filter(x=>x.direction==='in').reduce((a,x)=>a+Number(x.amount||0),0);const totalOut=rows.filter(x=>x.direction==='out').reduce((a,x)=>a+Number(x.amount||0),0);const realBalance=opening+totalIn-totalOut;const f=$('cashFrom')?.value||'',t=$('cashTo')?.value||'',type=$('cashType')?.value||'all';const filtered=rows.filter(x=>{if(type!=='all'&&x.direction!==type)return false;if(f&&String(x.date).slice(0,10)<f)return false;if(t&&String(x.date).slice(0,10)>t)return false;return true;}).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));const periodIn=filtered.filter(x=>x.direction==='in').reduce((a,x)=>a+Number(x.amount||0),0);const periodOut=filtered.filter(x=>x.direction==='out').reduce((a,x)=>a+Number(x.amount||0),0);if($('cashBalance'))$('cashBalance').textContent=money(realBalance);if($('cashIn'))$('cashIn').textContent=money(f||t?periodIn:totalIn);if($('cashOut'))$('cashOut').textContent=money(f||t?periodOut:totalOut);const counts=(db.cashCounts||[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));if($('cashCountRows'))$('cashCountRows').innerHTML=counts.map(c=>`<tr><td>${new Date(c.date).toLocaleString((db?.settings?.numberFormat==='latin')?'en-US':'ar-EG')}</td><td>${escapeHtml(c.createdBy||'—')}</td><td>${money(c.expected)}</td><td>${money(c.actual)}</td><td><b style="color:${c.difference<0?'#b91c1c':c.difference>0?'#15803d':'inherit'}">${c.difference>0?'+':''}${money(c.difference)}</b></td><td>${escapeHtml(c.note||'—')}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">لا توجد عمليات جرد نقدية بعد</td></tr>';
+function renderCashbox(){const rows=db.cashMovements||[];const opening=window.EaposDepartments?EaposDepartments.totalOpening(db):Number(db.settings?.openingCash||0);const totalIn=rows.filter(x=>x.direction==='in').reduce((a,x)=>a+Number(x.amount||0),0);const totalOut=rows.filter(x=>x.direction==='out').reduce((a,x)=>a+Number(x.amount||0),0);const realBalance=opening+totalIn-totalOut;const f=$('cashFrom')?.value||'',t=$('cashTo')?.value||'',type=$('cashType')?.value||'all';const filtered=rows.filter(x=>{if(type!=='all'&&x.direction!==type)return false;if(f&&String(x.date).slice(0,10)<f)return false;if(t&&String(x.date).slice(0,10)>t)return false;return true;}).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));const periodIn=filtered.filter(x=>x.direction==='in').reduce((a,x)=>a+Number(x.amount||0),0);const periodOut=filtered.filter(x=>x.direction==='out').reduce((a,x)=>a+Number(x.amount||0),0);if($('cashBalance'))$('cashBalance').textContent=money(realBalance);if($('cashIn'))$('cashIn').textContent=money(f||t?periodIn:totalIn);if($('cashOut'))$('cashOut').textContent=money(f||t?periodOut:totalOut);const counts=(db.cashCounts||[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));if($('cashCountRows'))$('cashCountRows').innerHTML=counts.map(c=>`<tr><td>${new Date(c.date).toLocaleString((db?.settings?.numberFormat==='latin')?'en-US':'ar-EG')}</td><td>${escapeHtml(c.createdBy||'—')}</td><td>${money(c.expected)}</td><td>${money(c.actual)}</td><td><b style="color:${c.difference<0?'#b91c1c':c.difference>0?'#15803d':'inherit'}">${c.difference>0?'+':''}${money(c.difference)}</b></td><td>${escapeHtml(c.note||'—')}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">لا توجد عمليات جرد نقدية بعد</td></tr>';
   const cardRows=db.cardTransactions||[];const cardNet=cardRows.reduce((a,x)=>a+(x.direction==='in'?1:-1)*Number(x.amount||0),0);if($('cardNet'))$('cardNet').textContent=money(cardNet);if($('cashRows')){$('cashRows').innerHTML=filtered.map(x=>`<tr><td>${new Date(x.date).toLocaleString((db?.settings?.numberFormat==='latin')?'en-US':'ar-EG')}</td><td>${escapeHtml(x.description||'')}</td><td><span class="tag ${x.direction==='in'?'green':'orange'}">${x.direction==='in'?'مقبوضات':'مدفوعات'}</span></td><td><b>${money(x.amount)}</b></td><td>${escapeHtml(x.ref||'—')}</td><td>${escapeHtml(x.createdBy||'—')}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">لا توجد حركات خزنة</td></tr>';}}
 function customerDueByName(name){
   const sales=(db.sales||[]).filter(x=>normSearch(x.customer)===normSearch(name));
@@ -2138,17 +2139,24 @@ saveSupplierPayment = async function(id){
       toast(r&&r.action==='deleted'?'تم حذف الصنف نهائيًا':'تم إيقاف الصنف وحفظه في الأرشيف');
     }catch(err){toast('تعذر تنفيذ العملية: '+err.message);}
   };
+  let partySaving=false;
+  const afterPartySaved=()=>{try{renderAll();}catch(e){console.error('post-save render failed:',e);try{renderSuppliers();renderCustomers();}catch{}}};
   saveSupplier = async function(id){
+    if(partySaving)return;
     const name=$('spName')?.value?.trim();if(!name)return toast('اكتب اسم الشركة');
     const old=(db.suppliers||[]).find(x=>x.id===id)||{},record={...old,id:id||nextId('SUP',db.suppliers),name,person:$('spPerson')?.value||'',phone:$('spPhone')?.value||'',address:$('spAddress')?.value||'',note:$('spNote')?.value||'',openingBalance:openingFieldValue(old,'spOpening')};
-    try{db=normalizeDatabase(await window.eaposNative.upsertRecord('suppliers',record));closeModal();renderSuppliers();toast('تم حفظ المورد في SQLite');}
-    catch(err){toast('تعذر حفظ المورد: '+err.message);}
+    partySaving=true;let saved;
+    try{saved=await window.eaposNative.upsertRecord('suppliers',record);}
+    catch(err){partySaving=false;return toast('تعذر حفظ المورد: '+err.message);}
+    partySaving=false;db=normalizeDatabase(saved);closeModal();afterPartySaved();toast('تم حفظ المورد في SQLite');
   };
   saveCustomer = async function(id){
     const name=$('cName')?.value?.trim();if(!name)return toast('اكتب اسم العميل');
     const old=(db.customers||[]).find(x=>x.id===id)||{},record={...old,id:id||nextId('C',db.customers),name,phone:$('cPhone')?.value?.trim()||'',address:$('cAddress')?.value?.trim()||old.address||'',note:$('cNote')?.value||'',openingBalance:openingFieldValue(old,'cOpening')};
-    try{db=normalizeDatabase(await window.eaposNative.upsertRecord('customers',record));closeModal();renderCustomers();toast('تم حفظ العميل في SQLite');}
-    catch(err){toast('تعذر حفظ العميل: '+err.message);}
+    if(partySaving)return;partySaving=true;let saved;
+    try{saved=await window.eaposNative.upsertRecord('customers',record);}
+    catch(err){partySaving=false;return toast('تعذر حفظ العميل: '+err.message);}
+    partySaving=false;db=normalizeDatabase(saved);closeModal();afterPartySaved();toast('تم حفظ العميل في SQLite');
   };
   saveTechnician = async function(){
     const record={id:nextId('T',db.technicians||[]),name:$('tName')?.value||'',phone:$('tPhone')?.value||'',address:$('tAddress')?.value||'',fault:$('tFault')?.value||'',date:$('tDate')?.value||''};
@@ -2397,22 +2405,25 @@ saveSupplierPayment = async function(id){
     try{
       const licenseStatus=await native.getLicenseStatus();
       window.eaposTrialLicenseStatus=licenseStatus;
-      if(!licenseStatus.activated&&!licenseStatus.expired){showEaPOSLicense(licenseStatus);return;}
+      if(!licenseStatus.activated&&!licenseStatus.expired){document.getElementById('eaposBoot')&&(document.getElementById('eaposBoot').style.display='none');showEaPOSLicense(licenseStatus);return;}
       const authStatus=await native.getAuthStatus();
-      if(!authStatus.authenticated){showEaPOSAuth(!!authStatus.hasAdmin);return;}
+      if(!authStatus.authenticated){document.getElementById('eaposBoot')&&(document.getElementById('eaposBoot').style.display='none');showEaPOSAuth(!!authStatus.hasAdmin);return;}
       const saved=await native.loadState();
       db=normalizeDatabase(saved||{});
       if(!saved)await native.saveState(db);
-      const info=await native.getInfo?.();
       if($('storageStatus')){$('storageStatus').textContent='SQLite متصلة — البيانات محفوظة محليًا';$('storageStatus').className='tag green';}
-      if($('storageInfo'))$('storageInfo').textContent=info?`ملف قاعدة البيانات: ${info.path} — سلامة القاعدة: ${info.integrity} — إصدار المخطط: ${info.schemaVersion}`:'قاعدة بيانات SQLite المحلية جاهزة';
+      if($('storageInfo'))$('storageInfo').textContent='قاعدة بيانات SQLite المحلية جاهزة';
+      Promise.resolve(native.getInfo?.()).then(info=>{if(info&&$('storageInfo'))$('storageInfo').textContent=`ملف قاعدة البيانات: ${info.path} — سلامة القاعدة: ${info.integrity} — إصدار المخطط: ${info.schemaVersion}`;}).catch(()=>{});
       const st=db.settings||{};
       for(const [id,key] of Object.entries({shopNameData:'shopName',shopPhone:'shopPhone',shopAddress:'shopAddress',showShopName:'showShopName',showShopPhone:'showShopPhone',showShopAddress:'showShopAddress',appLanguage:'appLanguage',numberFormat:'numberFormat',receiptWidth:'receiptWidth',labelSize:'labelSize',receiptPrinter:'receiptPrinter',barcodePrinter:'barcodePrinter',labelPrice:'labelPrice',labelShop:'labelShop',labelCode:'labelCode',labelName:'labelName',customPaperWidth:'customPaperWidth',customPaperHeight:'customPaperHeight',receiptPhone:'receiptPhone',receiptCustomer:'receiptCustomer',receiptPayment:'receiptPayment',receiptFooter:'receiptFooter',receiptCopies:'receiptCopies',askBeforeInvoicePrint:'askBeforeInvoicePrint',receiptOrientation:'receiptOrientation',openingCash:'openingCash'})){
         const el=$(id);if(el&&st[key]!==undefined)el.value=st[key];
       }
       renderAll();window.applyUserPermissions?.();window.applyAppLanguage?.();window.refreshTrialBar?.(licenseStatus);
+      document.documentElement.classList.add('eapos-ready');
     }catch(err){
       console.error('SQLite initialization failed:',err);
+      const bootMsg=document.getElementById('eaposBootMsg'),bootRetry=document.getElementById('eaposBootRetry');
+      if(bootMsg&&!document.documentElement.classList.contains('eapos-ready')){bootMsg.textContent='تعذر تحميل قاعدة البيانات: '+(err&&err.message||err);if(bootRetry)bootRetry.style.display='';}
       if($('storageStatus')){$('storageStatus').textContent='تعذر الاتصال بقاعدة SQLite';$('storageStatus').className='tag red';}
       toast('تعذر تحميل قاعدة البيانات: '+err.message);
     }
@@ -4276,7 +4287,25 @@ function supplierOpeningEvents(events,sid,s){
     }).slice().sort(byDateDesc);
   };
   const jsArg=id=>JSON.stringify(String(id)).replace(/&/g,'&amp;').replace(/\"/g,'&quot;').replace(/</g,'&lt;');
-  const actionCell=(kind,id)=>'<button class="btn small" onclick="'+(kind==='sale'?'openSaleNavigator':'openPurchaseNavigator')+'('+jsArg(id)+')">عرض</button> <button class="btn small" onclick="'+(kind==='sale'?'printSaleById':'printPurchase')+'('+jsArg(id)+')">طباعة</button>';
+  // Same actions the invoice lists had before the navigation window was added (v1.4.38 had dropped them).
+  const actionCell=(kind,id)=>{
+    const a=jsArg(id),isSale=kind==='sale';
+    let html='<button class="btn small" onclick="'+(isSale?'openSaleNavigator':'openPurchaseNavigator')+'('+a+')">عرض</button> <button class="btn small" onclick="'+(isSale?'printSaleById':'printPurchase')+'('+a+')">طباعة</button>';
+    if(isSale){
+      const s=(db.sales||[]).find(x=>String(x.id)===String(id))||{};
+      const total=(s.items||[]).reduce((n,i)=>n+Number(i.qty||0),0);
+      const ret=(db.salesReturns||[]).filter(r=>String(r.saleId)===String(s.id)).flatMap(r=>r.items||[]).reduce((n,i)=>n+Number(i.qty||0),0);
+      const today=new Date(s.date).toDateString()===new Date().toDateString();
+      if(typeof window.editSale==='function')html+=' <button class="btn small" onclick="editSale('+a+')">تعديل</button>';
+      if(!s.maintId&&today&&ret<=0&&typeof window.voidSaleRecord==='function')html+=' <button class="btn small red" onclick="voidSaleRecord('+a+')">إلغاء</button>';
+      else if(!s.maintId&&ret<total&&typeof window.doReturn==='function')html+=' <button class="btn small" onclick="doReturn('+a+')">مرتجع</button>';
+    }else{
+      if(typeof window.editPurchase==='function')html+=' <button class="btn small" onclick="editPurchase('+a+')">تعديل</button>';
+      if(typeof window.openPurchaseReturn==='function')html+=' <button class="btn small primary" onclick="openPurchaseReturn('+a+')">مرتجع</button>';
+      if(typeof window.deletePurchaseRecord==='function')html+=' <button class="btn small red" onclick="deletePurchaseRecord('+a+')">حذف</button>';
+    }
+    return html;
+  };
   function navFooter(kind,list,index,id){
     const prev=list[index+1],next=list[index-1];
     const fn=kind==='sale'?'openSaleNavigator':'openPurchaseNavigator';
@@ -4316,9 +4345,18 @@ function supplierOpeningEvents(events,sid,s){
       const status=returned<=0?'سارية':returned>=total?'مرتجعة بالكامل':'مرتجع جزئي';
       return '<tr><td>'+escapeHtml(s.id)+'</td><td>'+new Date(s.date).toLocaleString((db?.settings?.numberFormat==='latin')?'en-US':'ar-EG')+'</td><td>'+escapeHtml(s.customer||'—')+'</td><td>'+money(s.total)+'</td><td>'+money(s.paid||0)+'</td><td>'+escapeHtml(s.pay||'—')+'</td><td>'+status+'</td><td class="actcell">'+actionCell('sale',s.id)+'</td></tr>';
     }).join('')||'<tr><td colspan="8" class="empty">لا توجد فواتير في الفترة</td></tr>';
+    if(typeof window.renderVoidedSales==='function')window.renderVoidedSales();
   };
+  // The direct purchase screen's supplier list used to be filled by renderPurchases; keep doing it.
+  const fillDirectPurchaseSuppliers=()=>{
+    const select=$('directPSupplier');if(!select)return;
+    const current=select.value;
+    select.innerHTML=(db.suppliers||[]).filter(s=>!s.archived).map(s=>'<option value="'+escapeHtml(s.id)+'"'+(String(s.id)===String(current)?' selected':'')+'>'+escapeHtml(s.name||'')+'</option>').join('')||'<option value="">لا يوجد موردين — أضف مورد جديد</option>';
+  };
+  window.refreshDirectPurchaseSuppliers=fillDirectPurchaseSuppliers;
   const originalRenderPurchases=renderPurchases;
   renderPurchases=function(){
+    fillDirectPurchaseSuppliers();
     const tb=$('purchaseRows');if(!tb)return;
     const list=navList('purchase'),head=tb.closest('table')?.tHead?.rows?.[0];
     if(head&&head.cells.length<9)head.insertAdjacentHTML('beforeend','<th>إجراء</th>');
