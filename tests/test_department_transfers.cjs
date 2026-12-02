@@ -41,9 +41,10 @@ try {
   assert.equal(report.rows.find(x => x.id === 'A').cashOut, 20);
   assert.equal(report.rows.find(x => x.id === 'B').cashIn, 70);
   assert.equal(state.auditLog.some(x => x.action === 'department_cash_transfer' && x.by === 'موظف اختبار'), true);
-  const openingUpdate = db.updateDepartmentOpening({ deptId: 'A', amount: 125 });
-  assert.equal(openingUpdate.auditEntry.by, 'موظف اختبار');
-  assert.equal(db.loadState().settings.deptOpening.A, 125);
+  // v1.4.39: a department opening balance is frozen once cash movements exist.
+  assert.throws(() => db.updateDepartmentOpening({ deptId: 'A', amount: 125 }), /بعد تسجيل حركات/);
+  assert.equal(db.loadState().settings.deptOpening?.A ?? 0, 0);
+  assert.equal(db.loadState().auditLog.some(x => x.action === 'department_opening_change_blocked'), true);
 
   const expenseState = db.createExpense({ id: 'EXP-1', desc: 'مصروف اختبار', amount: 30, date: date.slice(0, 10), deptId: 'A' });
   assert.equal(expenseState.cashMovements.find(x => x.ref === 'EXP-1').createdBy, 'موظف اختبار');

@@ -39,8 +39,10 @@ function readMachineGuid() {
   return match[1].trim().toLowerCase();
 }
 
+let cachedMachineGuid = null;
 function getMachineId() {
-  const stableId = readMachineGuid();
+  // Spawning reg.exe blocks the main process; the Windows machine GUID cannot change while running.
+  const stableId = cachedMachineGuid || (cachedMachineGuid = readMachineGuid());
   return 'EP-' + crypto
     .createHash('sha256')
     .update(`${PRODUCT}|${stableId}`)
@@ -89,9 +91,16 @@ function defaultProtect(text) {
   return dpapi('protect', Buffer.from(text, 'utf8').toString('base64'));
 }
 
+// Each DPAPI call starts powershell.exe synchronously (0.5-3 s cold). The same stored blob always
+// decrypts to the same text for this Windows user, so remember the last result in memory.
+const unprotectCache = new Map();
 function defaultUnprotect(blob) {
+  if (unprotectCache.has(blob)) return unprotectCache.get(blob);
   const decoded = dpapi('unprotect', blob);
-  return Buffer.from(decoded, 'base64').toString('utf8');
+  const text = Buffer.from(decoded, 'base64').toString('utf8');
+  if (unprotectCache.size >= 4) unprotectCache.clear();
+  unprotectCache.set(blob, text);
+  return text;
 }
 
 function decodePart(part) {

@@ -2189,13 +2189,24 @@ function openDatabase(filename, backupLimit = 2) {
     storeSnapshot(state);return state;
   })();
 
-  const updateDepartmentOpening = input => sql.transaction(() => {
+  const updateDepartmentOpeningTx = input => sql.transaction(() => {
     const deptId = String(input?.deptId || ''), amount = Number(input?.amount);
     if (!deptId || !Number.isFinite(amount) || amount < 0) throw new Error('بيانات الرصيد الافتتاحي غير صحيحة');
     const state = loadState(); if (!state) throw new Error('قاعدة البيانات غير مهيأة');
     const category = (state.categories || []).find(x => String(x.id) === deptId && !x.parentId);
     if (!category) throw new Error('القسم غير موجود أو ليس قسمًا رئيسيًا');
     const previousAmount = Number(state.settings?.deptOpening?.[deptId] ?? category.openingCash ?? 0);
+    // v1.4.39: once the drawer has movements, a department's opening balance is frozen
+    // (same rule as the main cashbox). A brand-new empty department may still be set.
+    if (Math.abs(previousAmount - amount) > 0.009 && sql.prepare('SELECT 1 AS ok FROM cash_movements LIMIT 1').get()) {
+      const hasItems = (state.items || []).some(i => String(i.catId) === deptId);
+      const hasDeptMovement = (state.cashMovements || []).some(m => String(m.deptId || '') === deptId);
+      if (previousAmount !== 0 || hasItems || hasDeptMovement) {
+        const blocked = new Error('لا يمكن تغيير الرصيد الافتتاحي للقسم بعد تسجيل حركات مالية؛ سجّل تسوية خزنة بتاريخها بدلًا من تعديل الرصيد السابق');
+        blocked.openingLocked = { deptId, previousAmount, attemptedAmount: amount };
+        throw blocked;
+      }
+    }
     const settings = { ...(state.settings || {}), deptOpening: { ...(state.settings?.deptOpening || {}), [deptId]: Number(amount.toFixed(2)) } };
     category.openingCash = Number(amount.toFixed(2));
     writeOnePayload('categories', category);
@@ -2204,6 +2215,14 @@ function openDatabase(filename, backupLimit = 2) {
     const auditEntry = addAudit({ auditLog: [] }, 'department_opening_updated', { deptId, previousAmount, newAmount: category.openingCash });
     return { category, settings, auditEntry };
   })();
+  // The audit row for a blocked attempt is written outside the rolled-back transaction.
+  const updateDepartmentOpening = input => {
+    try { return updateDepartmentOpeningTx(input); }
+    catch (error) {
+      if (error && error.openingLocked) { try { addAudit({ auditLog: [] }, 'department_opening_change_blocked', error.openingLocked); } catch {} }
+      throw error;
+    }
+  };
 
   const createDepartmentTransfer = transfer => sql.transaction(() => {
     assertOpenWorkday(transfer?.date);
